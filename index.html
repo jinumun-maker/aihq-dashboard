@@ -285,8 +285,9 @@
   @media(max-width:760px){.form-grid{grid-template-columns:repeat(2,1fr)}}
   .fld{display:flex;flex-direction:column;gap:3px}
   .fld label{font-size:11.5px;color:var(--muted);font-weight:600}
-  .fld input,.fld select{font-family:inherit;font-size:13px;padding:8px 9px;border:1px solid var(--line);
+  .fld input,.fld select,.fld textarea{font-family:inherit;font-size:13px;padding:8px 9px;border:1px solid var(--line);
     border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+  .fld textarea{resize:vertical;line-height:1.5}
   .fld.wide{grid-column:span 2}
   .settle-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:10px}
   #liveCalc{font-size:13px;color:var(--muted)}
@@ -1055,6 +1056,7 @@
     <button class="subtab" data-subtab="개요결제" onclick="showSub('개요결제')">💳 결제요청 <span id="payReqMgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="보관함" onclick="showSub('보관함')">🔐 로그인 보관함</button>
     <button class="subtab" data-subtab="정기청소" onclick="showSub('정기청소')">🧹 정기청소 <span id="regBadge" class="tabbadge"></span></button>
+    <button class="subtab" data-subtab="현장일지" onclick="showSub('현장일지')">📔 현장일지</button>
   </div>
 
   <!-- ① 💰 재무 요약 -->
@@ -1262,6 +1264,34 @@
       <div id="regSummary"></div>
       <div id="regList"></div>
       <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">※ 여기 입금 체크는 <b>정기청소 관리용</b>이에요. 계약엔 <b>수정</b>, 입금 칸엔 <b>취소(되돌리기)</b>가 들어 있어요.</div>
+    </div>
+  </div>
+
+  <div class="subpg" data-subpg="현장일지" style="display:none">
+    <div class="card" style="margin-top:22px">
+      <h2>📔 현장일지 <span style="font-weight:500;color:var(--muted);font-size:12px">남기고 싶은 현장만 · 인원·작업방법·약품·경험 · 모든 기기 공유</span></h2>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.75;margin:2px 0 10px">매일 쓰지 않아도 돼요. 기억해두고 싶은 현장만 골라 남겨두면, 나중에 비슷한 현장을 맡았을 때 <b>그때 몇 명이, 어떻게, 약품은 얼마나 썼는지</b>를 여기서 바로 꺼내볼 수 있어요.</div>
+      <div style="margin:4px 0 2px"><button class="primary" onclick="wlogAddToggle()">＋ 현장 기록하기</button></div>
+      <div id="wlogForm" style="display:none;margin-top:10px">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="fld wide"><label>현장 이름</label><input id="wl_site" placeholder="예: 진주 센트럴 오피스텔 지하주차장"></div>
+          <div class="fld"><label>회사</label><select id="wl_co"><option value="limit">리미트(청소·방역)</option><option value="daman">다만산업(폴리싱·건설)</option></select></div>
+          <div class="fld"><label>날짜</label><input id="wl_date" type="date"></div>
+          <div class="fld wide"><label>인원</label><input id="wl_crew" placeholder="예: 3명(나 포함) / 김반장 외 2명"></div>
+          <div class="fld wide"><label>작업 방법</label><textarea id="wl_method" rows="2" placeholder="예: 고압세척 → 때 제거 → 왁스 2회 → 건조"></textarea></div>
+          <div class="fld wide"><label>약품 · 사용량</label><textarea id="wl_chem" rows="2" placeholder="예: 강력세정제 2통, 왁스 1통, 락스 500ml"></textarea></div>
+          <div class="fld wide"><label>경험 · 메모 <span style="font-weight:400;color:var(--muted)">(다음에 참고할 점)</span></label><textarea id="wl_note" rows="3" placeholder="예: 배수구가 자주 막혀 시간이 더 걸렸음. 다음엔 인원 1명 더. 주차 민원 주의."></textarea></div>
+        </div>
+        <div style="margin:10px 0 2px;text-align:right">
+          <button onclick="wlogAddToggle()" style="font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer;margin-right:6px">취소</button>
+          <button class="primary" id="wlogSaveBtn" onclick="wlogSave()">저장</button>
+        </div>
+      </div>
+      <div style="margin-top:14px"><input id="wlogSearch" oninput="wlogSearchDo(this.value)" placeholder="🔍 현장·약품·메모 검색" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px"></div>
+      <div id="wlogCoBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
+      <div id="wlogSummary" style="margin-top:10px"></div>
+      <div id="wlogList" style="margin-top:10px"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">※ 매일 쓰지 않아도 돼요. <b>남기고 싶은 현장만</b> 골라 기록하는 공간이에요. 각 기록엔 <b>수정</b>과 <b>삭제(바로 되돌리기)</b>가 들어 있어요.</div>
     </div>
   </div>
 
@@ -2089,7 +2119,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-11-27e";
+  window.AIHQ_DATA.calSync = "2026-12-01";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3440,6 +3470,7 @@ function render(){
   if(typeof renderLaborers==='function') renderLaborers();
   renderDev();
   if(typeof renderSuggestions==='function') renderSuggestions();
+  if(typeof renderWorklog==='function') renderWorklog();
   renderPurchases();
   renderPayReqs();
   renderCars();
@@ -6670,6 +6701,139 @@ function suggReplySave(id){ var el=document.getElementById('suggReply_'+id); if(
 function suggDelAsk(id){ _suggDelId=id; renderSuggestions(); }
 function suggDelCancel(){ _suggDelId=''; renderSuggestions(); }
 function suggDel(id){ var d=_suggData(); d.suggestions=d.suggestions.filter(function(s){ return !(s&&s.id===id); }); setData(d); _suggDelId=''; toast('삭제했어요'); render(); }
+
+/* ── 📔 현장일지 (남기고 싶은 현장만 · 인원·방법·약품·경험 기록) ── */
+var _wlogEditId='', _wlogDelId='', _wlogUndo=null, WLOG_Q='', WLOG_CO='전체';
+function _wlogData(){ var d=getData(); if(!Array.isArray(d.worklog)) d.worklog=[]; return d; }
+function _wlCo(co){ return co==='daman' ? {name:'다만산업', c:'#b45309'} : {name:'리미트', c:'#2563eb'}; }
+function _wlVal(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }
+function _wlSet(id,v){ var e=document.getElementById(id); if(e) e.value=(v==null?'':v); }
+
+function wlogAddToggle(){
+  var f=document.getElementById('wlogForm'); if(!f) return;
+  var open=(f.style.display && f.style.display!=='none');
+  if(open){ f.style.display='none'; return; }
+  _wlogEditId='';
+  _wlSet('wl_site',''); _wlSet('wl_date',''); _wlSet('wl_crew',''); _wlSet('wl_method',''); _wlSet('wl_chem',''); _wlSet('wl_note','');
+  var co=document.getElementById('wl_co'); if(co) co.value='limit';
+  var b=document.getElementById('wlogSaveBtn'); if(b) b.textContent='저장';
+  f.style.display='block';
+  var s=document.getElementById('wl_site'); if(s) s.focus();
+}
+
+function wlogSave(){
+  _wlogUndo=null;
+  var site=_wlVal('wl_site');
+  if(!site){ toast('현장 이름을 적어주세요'); var s=document.getElementById('wl_site'); if(s) s.focus(); return; }
+  var coEl=document.getElementById('wl_co'); var co=coEl?coEl.value:'limit';
+  var d=_wlogData(), i;
+  if(_wlogEditId){
+    for(i=0;i<d.worklog.length;i++){ if(d.worklog[i].id===_wlogEditId){
+      d.worklog[i].co=co; d.worklog[i].site=site; d.worklog[i].date=_wlVal('wl_date');
+      d.worklog[i].crew=_wlVal('wl_crew'); d.worklog[i].method=_wlVal('wl_method');
+      d.worklog[i].chem=_wlVal('wl_chem'); d.worklog[i].note=_wlVal('wl_note');
+      d.worklog[i].edited=realToday(); break;
+    } }
+    setData(d); _wlogEditId=''; toast('현장일지를 수정했어요');
+  } else {
+    d.worklog.push({ id:'w'+Date.now()+Math.floor(Math.random()*1000), co:co, site:site,
+      date:_wlVal('wl_date'), crew:_wlVal('wl_crew'), method:_wlVal('wl_method'),
+      chem:_wlVal('wl_chem'), note:_wlVal('wl_note'), ts:Date.now(), edited:'' });
+    setData(d); toast('현장일지에 기록했어요');
+  }
+  var f=document.getElementById('wlogForm'); if(f) f.style.display='none';
+  render();
+}
+
+function wlogEdit(id){
+  var d=getData(), e=(d.worklog||[]).filter(function(x){ return x&&x.id===id; })[0]; if(!e) return;
+  _wlogEditId=id;
+  _wlSet('wl_site',e.site); _wlSet('wl_date',e.date); _wlSet('wl_crew',e.crew);
+  _wlSet('wl_method',e.method); _wlSet('wl_chem',e.chem); _wlSet('wl_note',e.note);
+  var co=document.getElementById('wl_co'); if(co) co.value=(e.co==='daman'?'daman':'limit');
+  var b=document.getElementById('wlogSaveBtn'); if(b) b.textContent='수정 저장';
+  var f=document.getElementById('wlogForm'); if(f){ f.style.display='block'; try{ f.scrollIntoView({behavior:'smooth',block:'center'}); }catch(err){} }
+  var s=document.getElementById('wl_site'); if(s) s.focus();
+  toast('고친 뒤 수정 저장을 누르세요');
+}
+
+function wlogDelAsk(id){ _wlogDelId=id; renderWorklog(); }
+function wlogDelCancel(){ _wlogDelId=''; renderWorklog(); }
+function wlogDel(id){
+  var d=_wlogData(), rec=null, i;
+  for(i=0;i<d.worklog.length;i++){ if(d.worklog[i].id===id){ rec=d.worklog[i]; break; } }
+  d.worklog=d.worklog.filter(function(x){ return !(x&&x.id===id); });
+  setData(d); _wlogDelId=''; _wlogUndo=rec;
+  toast('삭제했어요 · 되돌릴 수 있어요'); render();
+}
+function wlogUndo(){
+  if(!_wlogUndo) return;
+  var d=_wlogData(); d.worklog.push(_wlogUndo); _wlogUndo=null;
+  setData(d); toast('되돌렸어요'); render();
+}
+function wlogUndoDismiss(){ _wlogUndo=null; renderWorklog(); }
+function wlogSearchDo(v){ WLOG_Q=String(v||''); renderWorklog(); }
+function wlogCo(c){ WLOG_CO=c; renderWorklog(); }
+
+function _wlTile(label,val,color){ return '<div class="sumtile" style="flex:1;min-width:84px"><div style="font-size:11px;color:var(--muted)">'+label+'</div><div style="font-size:21px;font-weight:800;color:'+color+'">'+val+'</div></div>'; }
+function _wlRow(label,val){
+  if(!val) return '';
+  return '<div style="display:flex;gap:8px;margin-top:5px;font-size:13px;line-height:1.55">'
+    +'<span style="flex:0 0 44px;color:var(--muted);font-weight:600">'+label+'</span>'
+    +'<span style="flex:1;min-width:0;white-space:pre-wrap;color:var(--ink)">'+escHtml(val)+'</span></div>';
+}
+function renderWorklog(){
+  var mount=document.getElementById('wlogList'); if(!mount) return;
+  var d=getData(); var all=(d.worklog||[]).slice();
+  all.sort(function(a,b){ var ad=a.date||'', bd=b.date||''; if(ad!==bd) return ad<bd?1:-1; return (b.ts||0)-(a.ts||0); });
+  var nLimit=all.filter(function(x){ return (x.co||'limit')!=='daman'; }).length;
+  var nDaman=all.filter(function(x){ return (x.co||'limit')==='daman'; }).length;
+  var sm=document.getElementById('wlogSummary');
+  if(sm) sm.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap">'+_wlTile('기록한 현장',all.length,'var(--ink)')+_wlTile('리미트',nLimit,'#2563eb')+_wlTile('다만산업',nDaman,'#b45309')+'</div>';
+  var cob=document.getElementById('wlogCoBar');
+  if(cob){
+    var tabs=[['전체','전체',all.length],['리미트','limit',nLimit],['다만산업','daman',nDaman]];
+    cob.innerHTML=tabs.map(function(t){
+      var on=WLOG_CO===t[1];
+      return '<button class="pill" onclick="wlogCo(\''+t[1]+'\')" style="cursor:pointer;border:1px solid '+(on?'var(--limit)':'var(--line)')+';background:'+(on?'rgba(37,99,235,.12)':'var(--bg)')+';color:'+(on?'var(--limit)':'var(--muted)')+';font-weight:'+(on?'700':'500')+'">'+t[0]+' '+t[2]+'</button>';
+    }).join('');
+  }
+  var undoHTML='';
+  if(_wlogUndo){
+    undoHTML='<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;background:rgba(245,158,11,.10)">'
+      +'<span style="font-size:12.5px;color:var(--muted)">방금 <b style="color:var(--ink)">'+escHtml(_wlogUndo.site||'현장')+'</b> 기록을 삭제했어요.</span>'
+      +'<span style="margin-left:auto;display:flex;gap:6px">'
+      +'<button class="del" style="color:var(--limit);font-weight:700" onclick="wlogUndo()">↩ 되돌리기</button>'
+      +'<button class="del" onclick="wlogUndoDismiss()">닫기</button></span></div>';
+  }
+  var q=WLOG_Q.trim().toLowerCase();
+  var list=all.filter(function(x){
+    if(WLOG_CO==='limit' && (x.co||'limit')==='daman') return false;
+    if(WLOG_CO==='daman' && (x.co||'limit')!=='daman') return false;
+    if(q){ var hay=((x.site||'')+' '+(x.chem||'')+' '+(x.method||'')+' '+(x.note||'')+' '+(x.crew||'')).toLowerCase(); if(hay.indexOf(q)<0) return false; }
+    return true;
+  });
+  if(!all.length){
+    mount.innerHTML=undoHTML+'<div style="color:var(--muted);font-size:13px;line-height:1.8;padding:10px 2px">아직 기록한 현장이 없어요.<br>남겨두고 싶은 현장이 생기면 위 <b>＋ 현장 기록하기</b>로 적어두세요. 인원·작업 방법·약품 사용량·그날의 경험을 남겨두면, 나중에 비슷한 현장에서 바로 꺼내볼 수 있어요.</div>';
+    return;
+  }
+  if(!list.length){ mount.innerHTML=undoHTML+'<div style="color:var(--muted);font-size:13px;padding:10px 2px">조건에 맞는 기록이 없어요. 검색어나 회사 필터를 바꿔보세요.</div>'; return; }
+  mount.innerHTML=undoHTML+list.map(function(e){
+    var co=_wlCo(e.co||'limit');
+    var delUI=_wlogDelId===e.id
+      ? '<span style="font-size:12px;color:var(--warn)">삭제할까요? <button class="del" style="color:var(--warn);font-weight:700" onclick="wlogDel(\''+e.id+'\')">삭제</button> <button class="del" onclick="wlogDelCancel()">취소</button></span>'
+      : '<button class="del" onclick="wlogEdit(\''+e.id+'\')">✏️ 수정</button><button class="del" onclick="wlogDelAsk(\''+e.id+'\')" title="삭제">🗑 삭제</button>';
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--card)">'
+      +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+        +'<span class="pill" style="background:'+co.c+'22;color:'+co.c+';font-weight:700">'+co.name+'</span>'
+        +'<span style="font-size:15px;font-weight:800;color:var(--ink)">'+escHtml(e.site||'(현장명 없음)')+'</span>'
+        +'<span style="margin-left:auto;font-size:11.5px;color:var(--muted)">'+(e.date||'날짜 미정')+(e.edited?' · 수정됨':'')+'</span>'
+      +'</div>'
+      +_wlRow('인원',e.crew)+_wlRow('방법',e.method)+_wlRow('약품',e.chem)+_wlRow('메모',e.note)
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;justify-content:flex-end">'+delUI+'</div>'
+    +'</div>';
+  }).join('');
+}
 
 // 업무 완료율 진행바 (부서 업무요약 상단)
 function pctBar(pct,done,total,label){
