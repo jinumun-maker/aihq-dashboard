@@ -1050,14 +1050,43 @@
 
   <div class="pg" data-pg="대시보드">
   <div class="subtabs">
+    <button class="subtab" data-subtab="메모업무" onclick="showSub('메모업무')">🙋 나의 메모·업무</button>
     <button class="subtab" data-subtab="개요일정" onclick="showSub('개요일정')">📅 일정 달력 <span id="msgBadge" class="tabbadge"></span></button>
+    <button class="subtab" data-subtab="현장일지" onclick="showSub('현장일지')">📔 현장일지</button>
     <button class="subtab" data-subtab="개요재무" onclick="showSub('개요재무')">💰 재무 요약</button>
     <button class="subtab" data-subtab="개요업무" onclick="showSub('개요업무')">✅ 업무 요약 <span id="dashTaskBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="개요결제" onclick="showSub('개요결제')">💳 결제요청 <span id="payReqMgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="보관함" onclick="showSub('보관함')">🔐 로그인 보관함</button>
     <button class="subtab" data-subtab="정기청소" onclick="showSub('정기청소')">🧹 정기청소 <span id="regBadge" class="tabbadge"></span></button>
-    <button class="subtab" data-subtab="현장일지" onclick="showSub('현장일지')">📔 현장일지</button>
   </div>
+
+  <!-- ⓪ 🙋 나의 메모·업무정리 (일정 달력에서 분리한 독립 탭) -->
+  <div class="subpg" data-subpg="메모업무">
+    <div class="card" id="pmCard" style="margin-top:14px">
+      <h2>🙋 나의 메모 <span style="font-weight:500;color:var(--muted);font-size:12px">나만 보기 · 다른 사람에겐 안 보여요 · 폰·PC 동기화</span></h2>
+      <div class="pm-add">
+        <input id="pm_todo" placeholder="할 일 입력 후 Enter (예: 세무사 통화)" onkeydown="if(event.key==='Enter')pmAddTodo()">
+        <button class="primary" onclick="pmAddTodo()">＋ 추가</button>
+      </div>
+      <div id="pm_list"></div>
+      <div class="pm-memo-wrap">
+        <div class="pm-memo-lbl">자유 메모</div>
+        <textarea id="pm_memo" rows="4" placeholder="자유롭게 메모하세요 (예: 폴리싱 단가 재검토, 다음주 세무사 미팅 준비물…)" oninput="pmSetMemo(this.value)"></textarea>
+      </div>
+    </div>
+    <div class="card" style="margin-top:22px">
+      <h2>📋 경영관리팀 업무정리 <span style="font-weight:500;color:var(--muted);font-size:12px">대표님 지시·전사 할 일을 카드로 · 모든 기기 공유</span></h2>
+      <div class="brdadd">
+        <input class="bt" id="ba_mng_text" placeholder="할 일·지시 입력 (예: 재무팀 - 미지급 일당 먼저 처리)" onkeydown="if(event.key==='Enter')boardAdd('mng')">
+        <select class="bm" id="ba_mng_target" title="대상 팀(보내기)"></select>
+        <input class="bm" id="ba_mng_mgr" placeholder="담당자(선택)">
+        <select id="ba_mng_prio"><option value="mid">🟡 보통</option><option value="high">🔴 높음</option><option value="low">⚪ 낮음</option></select>
+        <input id="ba_mng_due" type="date" title="마감일(선택)">
+        <button class="primary" onclick="boardAdd('mng')">＋ 추가</button>
+      </div>
+      <div class="board" id="brd_mng"></div>
+    </div>
+  </div><!-- /메모업무 -->
 
   <!-- ① 💰 재무 요약 -->
   <div class="subpg" data-subpg="개요재무">
@@ -1123,31 +1152,7 @@
   <!-- ② 📅 일정 달력 -->
   <div class="subpg" data-subpg="개요일정">
     <div id="calAutoPanel"></div>
-    <div class="card" id="pmCard" style="margin-top:14px">
-      <h2>🙋 나의 메모 <span style="font-weight:500;color:var(--muted);font-size:12px">나만 보기 · 다른 사람에겐 안 보여요 · 폰·PC 동기화</span></h2>
-      <div class="pm-add">
-        <input id="pm_todo" placeholder="할 일 입력 후 Enter (예: 세무사 통화)" onkeydown="if(event.key==='Enter')pmAddTodo()">
-        <button class="primary" onclick="pmAddTodo()">＋ 추가</button>
-      </div>
-      <div id="pm_list"></div>
-      <div class="pm-memo-wrap">
-        <div class="pm-memo-lbl">자유 메모</div>
-        <textarea id="pm_memo" rows="4" placeholder="자유롭게 메모하세요 (예: 폴리싱 단가 재검토, 다음주 세무사 미팅 준비물…)" oninput="pmSetMemo(this.value)"></textarea>
-      </div>
-    </div>
-    <div class="card" style="margin-top:22px">
-      <h2>📋 경영관리팀 업무정리 <span style="font-weight:500;color:var(--muted);font-size:12px">대표님 지시·전사 할 일을 카드로 · 모든 기기 공유</span></h2>
-      <div class="brdadd">
-        <input class="bt" id="ba_mng_text" placeholder="할 일·지시 입력 (예: 재무팀 - 미지급 일당 먼저 처리)" onkeydown="if(event.key==='Enter')boardAdd('mng')">
-        <select class="bm" id="ba_mng_target" title="대상 팀(보내기)"></select>
-        <input class="bm" id="ba_mng_mgr" placeholder="담당자(선택)">
-        <select id="ba_mng_prio"><option value="mid">🟡 보통</option><option value="high">🔴 높음</option><option value="low">⚪ 낮음</option></select>
-        <input id="ba_mng_due" type="date" title="마감일(선택)">
-        <button class="primary" onclick="boardAdd('mng')">＋ 추가</button>
-      </div>
-      <div class="board" id="brd_mng"></div>
-    </div>
-    <div class="card" style="margin-top:22px">
+    <div class="card" style="margin-top:14px">
       <h2>📅 이번 달 일정 <span style="font-weight:500;color:var(--muted);font-size:12px">현장·미팅·고정지출 한눈에</span></h2>
       <div id="calGridDash"></div>
     </div>
@@ -1197,7 +1202,7 @@
     <div style="font-size:12px;color:var(--muted);margin-top:10px">💡 빨간 타일은 오늘 처리해야 할 일입니다. 자세한 작업은 💰 재무팀 · ✍️ 운영팀 탭에서 하세요.</div>
   </div><!-- /개요업무 -->
 
-  <!-- 업무정리 보드는 일정 달력(개요일정) 상단으로 이동됨 -->
+  <!-- 나의 메모 + 경영관리팀 업무정리 보드는 '🙋 나의 메모·업무' 독립 탭(메모업무)으로 분리됨 -->
 
   <div class="subpg" data-subpg="보관함" style="display:none">
     <div class="card" style="margin-top:22px">
@@ -2119,7 +2124,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-01";
+  window.AIHQ_DATA.calSync = "2026-12-02";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -7090,7 +7095,7 @@ function resetData(){ localStorage.removeItem("aihq_data"); render(); alert("가
 
 render();
 showPage('대시보드');   // 기본 페이지
-showSub('개요일정');    // 대시보드 기본 하위탭 = 일정 달력
+showSub('메모업무');    // 대시보드 기본 하위탭 = 나의 메모·업무
 showSub('운영달력');    // 운영팀 기본 하위탭 = 일정 달력
 showSub('분석조회');    // 분석팀 기본 하위탭 = 결산 조회
 showSub('재무달력');    // 재무팀 기본 하위탭 = 일정 달력
