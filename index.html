@@ -577,6 +577,7 @@
     <button class="subtab" data-subtab="운영달력" onclick="showSub('운영달력')">📅 일정 달력 <span id="opsMsgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="배치" onclick="showSub('배치')">🗓️ 주간 근무배치</button>
     <button class="subtab" data-subtab="결산" onclick="showSub('결산')">🧾 일일결산 <span id="settleBadge" class="tabbadge"></span></button>
+    <button class="subtab" data-subtab="운영정기" onclick="showSub('운영정기')">🧹 정기청소 <span id="regOpsBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="고객정보" onclick="showSub('고객정보')">👥 고객정보</button>
     <button class="subtab" data-subtab="차량관리" onclick="showSub('차량관리')">🚗 차량관리 <span id="carBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="발주" onclick="showSub('발주')">📦 발주 <span id="ordBadge" class="tabbadge"></span></button>
@@ -733,6 +734,17 @@
   </div>
 
   </div><!-- /결산 -->
+
+  <!-- 🧹 정기청소 (운영팀 — 완료 체크/관리용. 계약은 d.regular 공용, 완료는 c.done[ym]) -->
+  <div class="subpg" data-subpg="운영정기">
+    <div class="card" style="margin-top:22px">
+      <h2>🧹 정기청소 <span style="font-weight:500;color:var(--muted);font-size:12px">정기 계약 현장 · 청소 끝나면 완료 체크 · 관리용</span></h2>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:2px 0 6px">정기청소를 다녀오면 그 현장의 <b>진행한 주(週) 칸</b>을 눌러 완료 체크하세요. 월 4회·월 2회처럼 현장마다 달라도, <b>간 주만</b> 누르면 돼요. 잘못 눌렀으면 다시 눌러 <b>되돌리기</b>. <span style="color:var(--muted)">(계약 등록·금액·입금 관리는 경영관리팀 → 🧹 정기청소에서 해요. 여기엔 자동으로 떠요.)</span></div>
+      <div id="regOpsNav"></div>
+      <div id="regOpsSummary"></div>
+      <div id="regOpsList"></div>
+    </div>
+  </div>
 
   <div class="subpg" data-subpg="고객정보">
   <div class="card" style="margin-top:22px">
@@ -2124,7 +2136,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-02";
+  window.AIHQ_DATA.calSync = "2026-12-08";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3472,6 +3484,7 @@ function render(){
   if(typeof renderVault==='function') renderVault();
   if(typeof renderPersonal==='function') renderPersonal();
   if(typeof renderRegular==='function') renderRegular();
+  if(typeof renderRegularOps==='function') renderRegularOps();
   if(typeof renderLaborers==='function') renderLaborers();
   renderDev();
   if(typeof renderSuggestions==='function') renderSuggestions();
@@ -6357,6 +6370,89 @@ function renderRegular(){
   var badge=document.getElementById('regBadge'); if(badge){ var n=nOver+nRenew; badge.textContent=n>0?n:''; badge.className='tabbadge count'+(n>0?' on':''); }
   if(!list.length){ listEl.innerHTML='<div style="color:var(--muted);font-size:13px;margin-top:12px">아직 등록된 정기청소 계약이 없어요. 위 <b>＋ 계약 등록</b>으로 첫 현장을 넣어보세요.</div>'; return; }
   listEl.innerHTML=list.map(function(c){ return (_regEdit===c.id)?_regEditHTML(c):_regCardHTML(c,curY,curMonth); }).join('');
+}
+
+/* ===== 🧹 정기청소 — 운영팀 완료 체크(관리용) =====
+   계약은 경영관리팀과 같은 d.regular 를 공유, '청소 완료'만 c.done[YYYY-MM]에 따로 저장
+   (입금 c.pays 와 안 섞임). 월 단위 완료 체크 + 되돌리기. */
+var _regOpsYM='';   // 선택한 달(YYYY-MM), 비면 이번 달
+function _regOpsCur(){ return _regOpsYM || realToday().slice(0,7); }
+function _regOpsShift(delta){
+  var ym=_regOpsCur(), y=parseInt(ym.slice(0,4),10), m=parseInt(ym.slice(5,7),10);
+  m+=delta; if(m>12){m=1;y++;} if(m<1){m=12;y--;}
+  _regOpsYM=y+'-'+_pad2(m); renderRegularOps();
+}
+function _regOpsThisMonth(){ _regOpsYM=''; renderRegularOps(); }
+function regOpsDone(id,ym,wk){
+  var d=getData(), c=_regFind(d,id); if(!c) return;
+  c.done=c.done||{};
+  if(typeof c.done[ym]!=='object'||!c.done[ym]) c.done[ym]={};
+  var was=!!c.done[ym][wk];
+  if(was){ delete c.done[ym][wk]; } else { c.done[ym][wk]=true; }
+  if(c.done[ym] && !Object.keys(c.done[ym]).length) delete c.done[ym];
+  setData(d); render(); toast(was?'완료를 취소했어요.':(wk+'주 완료로 체크했어요.'));
+}
+function _regWeeksInMonth(y,m){ var days=new Date(y,m,0).getDate(); return Math.ceil(days/7); }   // m: 1~12
+function _regWeekOf(dateStr){ var day=parseInt(String(dateStr).slice(8,10),10)||1; return Math.floor((day-1)/7)+1; }
+function _regDoneCount(wmap){ if(!wmap||typeof wmap!=='object') return 0; return Object.keys(wmap).length; }
+function _regWkCell(id,ym,wk,done,isCurW){
+  var base='text-align:center;padding:8px 0;border-radius:8px;font-size:12px;line-height:1.3;cursor:pointer;font-weight:700;';
+  var sty,inner;
+  if(done){ sty='background:#dcfce7;color:#15803d;border:1px solid #16a34a;'; inner=wk+'주<br>✓'; }
+  else if(isCurW){ sty='background:#fff7ed;color:#b45309;border:1px dashed #f59e0b;'; inner=wk+'주<br>이번주'; }
+  else { sty='background:#f3f4f6;color:#9ca3af;border:1px solid var(--line);'; inner=wk+'주<br>·'; }
+  return '<div style="'+base+sty+'" onclick="regOpsDone(\''+id+'\',\''+ym+'\','+wk+')" title="진행한 주면 누르세요 / 다시 누르면 취소">'+inner+'</div>';
+}
+function renderRegularOps(){
+  var listEl=document.getElementById('regOpsList'); if(!listEl) return;
+  var sumEl=document.getElementById('regOpsSummary'), navEl=document.getElementById('regOpsNav');
+  var d=getData(), list=_regList(d);
+  var ym=_regOpsCur(), y=parseInt(ym.slice(0,4),10), m=parseInt(ym.slice(5,7),10);
+  var today=realToday(), curYM=today.slice(0,7), isCur=(ym===curYM);
+  var curWeek=isCur?_regWeekOf(today):0, nWeeks=_regWeeksInMonth(y,m);
+  var active=list.filter(function(c){ return _regActive(c,ym); });
+  var N=active.length, doneThisWeek=0, totalChecks=0;
+  active.forEach(function(c){ var w=(c.done&&c.done[ym])||null; totalChecks+=_regDoneCount(w); if(isCur&&w&&w[curWeek]) doneThisWeek++; });
+  if(navEl){
+    navEl.innerHTML='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px">'
+      +'<button onclick="_regOpsShift(-1)" style="border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700">◀</button>'
+      +'<div style="font-size:15px;font-weight:700;min-width:118px;text-align:center">'+y+'년 '+m+'월'+(isCur?' <span style="font-size:11px;color:var(--limit);font-weight:600">이번 달</span>':'')+'</div>'
+      +'<button onclick="_regOpsShift(1)" style="border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 13px;cursor:pointer;font-weight:700">▶</button>'
+      +(!isCur?'<button onclick="_regOpsThisMonth()" style="border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px">이번 달로</button>':'')
+      +'</div>';
+  }
+  if(sumEl){
+    var t2 = isCur
+      ? _regTile('이번 주('+curWeek+'주) 완료', doneThisWeek+' / '+N, (N-doneThisWeek>0)?'amber':'')
+      : _regTile('이 달 완료 체크', totalChecks+' 칸','');
+    sumEl.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0 4px">'
+      + _regTile('정기 현장', N+' 곳','') + t2 + '</div>';
+  }
+  var badge=document.getElementById('regOpsBadge');
+  if(badge){ var left0=0, cw=_regWeekOf(today); list.forEach(function(c){ if(_regActive(c,curYM)){ var w=c.done&&c.done[curYM]; if(!(w&&w[cw])) left0++; } }); badge.textContent=left0>0?left0:''; badge.className='tabbadge count'+(left0>0?' on':''); }
+  if(!N){
+    listEl.innerHTML='<div style="color:var(--muted);font-size:13px;margin-top:14px;line-height:1.7">이 달에 해당하는 정기청소 계약이 없어요.<br>계약을 먼저 넣으려면 <b>경영관리팀 → 🧹 정기청소</b>에서 <b>＋ 계약 등록</b> 하시면, 여기 운영팀에도 자동으로 떠요.</div>';
+    return;
+  }
+  var E=escHtml;
+  active.sort(function(a,b){
+    var wa=(a.done&&a.done[ym])||null, wb=(b.done&&b.done[ym])||null;
+    var da=(isCur&&wa&&wa[curWeek])?1:0, db=(isCur&&wb&&wb[curWeek])?1:0;
+    if(da!==db) return da-db;
+    return String(a.site||'').localeCompare(String(b.site||''));
+  });
+  listEl.innerHTML=active.map(function(c){
+    var wmap=(c.done&&c.done[ym])||{};
+    var cells=''; for(var wk=1;wk<=nWeeks;wk++){ cells+=_regWkCell(c.id,ym,wk,!!wmap[wk],isCur&&wk===curWeek); }
+    var cnt=_regDoneCount(wmap);
+    var cyc=c.cycle?'<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600">'+E(c.cycle)+'</span>':'';
+    var subArr=[]; subArr.push(_regCoName(c.co)); if(c.days) subArr.push(E(c.days)); if(c.mgr) subArr.push('관리소 '+E(c.mgr));
+    return '<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-top:10px">'
+      +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px"><span style="font-size:15px;font-weight:700">'+E(c.site||'(이름 없음)')+'</span>'+cyc
+      +(cnt>0?'<span style="margin-left:auto;font-size:11px;color:#15803d;font-weight:700">이 달 '+cnt+'회 완료</span>':'')+'</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-bottom:9px">'+subArr.join(' · ')+'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat('+nWeeks+',1fr);gap:6px">'+cells+'</div></div>';
+  }).join('');
 }
 
 /* ===== 🔐 로그인 보관함 (PIN 암호화 · Web Crypto AES-GCM + PBKDF2) ===== */
