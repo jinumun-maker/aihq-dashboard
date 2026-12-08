@@ -830,6 +830,7 @@
   <div class="subtabs">
     <button class="subtab" data-subtab="재무달력" onclick="showSub('재무달력')">📅 일정 달력 <span id="finMsgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="미수금" onclick="showSub('미수금')">💰 미수금 <span id="recvBadge" class="tabbadge"></span></button>
+    <button class="subtab" data-subtab="정기청소" onclick="showSub('정기청소')">🧹 정기청소 <span id="regBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="결제요청" onclick="showSub('결제요청')">💳 결제요청 <span id="payReqFinBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="인건비" onclick="showSub('인건비')">🧮 인건비·이체 <span id="payBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="세금계산서" onclick="showSub('세금계산서')">🧾 세금계산서 <span id="taxBadge" class="tabbadge"></span></button>
@@ -1058,6 +1059,35 @@
   </div>
   </div><!-- /급여명세서 -->
 
+  <!-- 🧹 정기청소 (재무팀 — 정기 계약·월 입금 체크. 2026-12-08 경영관리팀에서 이동. 운영팀 '운영정기'=완료체크와 별개) -->
+  <div class="subpg" data-subpg="정기청소" style="display:none">
+    <div class="card" style="margin-top:22px">
+      <h2>🧹 정기청소 <span style="font-weight:500;color:var(--muted);font-size:12px">정기 계약 현장 · 월 입금 체크 · 재계약 관리 · 모든 기기 공유</span></h2>
+      <div style="margin:4px 0 2px"><button class="primary" onclick="regAddToggle()">＋ 계약 등록</button></div>
+      <div id="regForm" style="display:none;margin-top:10px">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="fld wide"><label>현장 이름</label><input id="rg_site" placeholder="예: 진주 센트럴 오피스텔"></div>
+          <div class="fld"><label>회사</label><select id="rg_co"><option value="limit">리미트(청소)</option><option value="daman">다만산업</option></select></div>
+          <div class="fld"><label>주기</label><input id="rg_cycle" placeholder="예: 주 2회 / 월 2회"></div>
+          <div class="fld"><label>월 금액(원)</label><input id="rg_amount" inputmode="numeric" placeholder="예: 450000"></div>
+          <div class="fld"><label>방문 요일</label><input id="rg_days" placeholder="예: 화·금 / 격주 수"></div>
+          <div class="fld"><label>유형·층</label><input id="rg_type" placeholder="예: 공용부·계단"></div>
+          <div class="fld"><label>관리소 담당</label><input id="rg_mgr" placeholder="예: 김소장"></div>
+          <div class="fld"><label>담당 전화</label><input id="rg_phone" inputmode="tel" placeholder="010-0000-0000"></div>
+          <div class="fld"><label>계약 시작</label><div style="display:flex;gap:6px"><select id="rg_start_y" style="flex:1"></select><select id="rg_start_m" style="flex:1"></select></div></div>
+          <div class="fld"><label>계약 종료</label><div style="display:flex;gap:6px"><select id="rg_end_y" style="flex:1"></select><select id="rg_end_m" style="flex:1"></select></div></div>
+        </div>
+        <div style="margin:10px 0 2px;text-align:right">
+          <button onclick="regAddToggle()" style="font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer;margin-right:6px">취소</button>
+          <button class="primary" onclick="regAdd()">저장</button>
+        </div>
+      </div>
+      <div id="regSummary"></div>
+      <div id="regList"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">※ 여기 입금 체크는 <b>정기청소 관리용</b>이에요. 계약엔 <b>수정</b>, 입금 칸엔 <b>취소(되돌리기)</b>가 들어 있어요. <span style="color:var(--muted)">현장 '청소 완료' 체크는 운영팀 → 🧹 정기청소에서 해요.</span></div>
+    </div>
+  </div>
+
   </div><!-- /재무팀 -->
 
   <div class="pg" data-pg="대시보드">
@@ -1069,7 +1099,6 @@
     <button class="subtab" data-subtab="개요업무" onclick="showSub('개요업무')">✅ 업무 요약 <span id="dashTaskBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="개요결제" onclick="showSub('개요결제')">💳 결제요청 <span id="payReqMgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="보관함" onclick="showSub('보관함')">🔐 로그인 보관함</button>
-    <button class="subtab" data-subtab="정기청소" onclick="showSub('정기청소')">🧹 정기청소 <span id="regBadge" class="tabbadge"></span></button>
   </div>
 
   <!-- ⓪ 🙋 나의 메모·업무정리 (일정 달력에서 분리한 독립 탭) -->
@@ -1253,34 +1282,6 @@
         <div id="vaultList"></div>
         <div style="text-align:center;margin-top:14px"><button onclick="vaultLock()" style="padding:9px 18px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);cursor:pointer;font-weight:600">🔒 다시 잠그기</button></div>
       </div>
-    </div>
-  </div>
-
-  <div class="subpg" data-subpg="정기청소" style="display:none">
-    <div class="card" style="margin-top:22px">
-      <h2>🧹 정기청소 <span style="font-weight:500;color:var(--muted);font-size:12px">정기 계약 현장 · 월 입금 체크 · 재계약 관리 · 모든 기기 공유</span></h2>
-      <div style="margin:4px 0 2px"><button class="primary" onclick="regAddToggle()">＋ 계약 등록</button></div>
-      <div id="regForm" style="display:none;margin-top:10px">
-        <div class="form-grid" style="grid-template-columns:1fr 1fr">
-          <div class="fld wide"><label>현장 이름</label><input id="rg_site" placeholder="예: 진주 센트럴 오피스텔"></div>
-          <div class="fld"><label>회사</label><select id="rg_co"><option value="limit">리미트(청소)</option><option value="daman">다만산업</option></select></div>
-          <div class="fld"><label>주기</label><input id="rg_cycle" placeholder="예: 주 2회 / 월 2회"></div>
-          <div class="fld"><label>월 금액(원)</label><input id="rg_amount" inputmode="numeric" placeholder="예: 450000"></div>
-          <div class="fld"><label>방문 요일</label><input id="rg_days" placeholder="예: 화·금 / 격주 수"></div>
-          <div class="fld"><label>유형·층</label><input id="rg_type" placeholder="예: 공용부·계단"></div>
-          <div class="fld"><label>관리소 담당</label><input id="rg_mgr" placeholder="예: 김소장"></div>
-          <div class="fld"><label>담당 전화</label><input id="rg_phone" inputmode="tel" placeholder="010-0000-0000"></div>
-          <div class="fld"><label>계약 시작</label><div style="display:flex;gap:6px"><select id="rg_start_y" style="flex:1"></select><select id="rg_start_m" style="flex:1"></select></div></div>
-          <div class="fld"><label>계약 종료</label><div style="display:flex;gap:6px"><select id="rg_end_y" style="flex:1"></select><select id="rg_end_m" style="flex:1"></select></div></div>
-        </div>
-        <div style="margin:10px 0 2px;text-align:right">
-          <button onclick="regAddToggle()" style="font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer;margin-right:6px">취소</button>
-          <button class="primary" onclick="regAdd()">저장</button>
-        </div>
-      </div>
-      <div id="regSummary"></div>
-      <div id="regList"></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">※ 여기 입금 체크는 <b>정기청소 관리용</b>이에요. 계약엔 <b>수정</b>, 입금 칸엔 <b>취소(되돌리기)</b>가 들어 있어요.</div>
     </div>
   </div>
 
@@ -2136,7 +2137,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-08";
+  window.AIHQ_DATA.calSync = "2026-12-08b";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
