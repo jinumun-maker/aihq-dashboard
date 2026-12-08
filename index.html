@@ -575,13 +575,13 @@
   </div>
   <div class="subtabs">
     <button class="subtab" data-subtab="운영달력" onclick="showSub('운영달력')">📅 일정 달력 <span id="opsMsgBadge" class="tabbadge"></span></button>
-    <button class="subtab" data-subtab="배치" onclick="showSub('배치')">🗓️ 주간 근무배치</button>
     <button class="subtab" data-subtab="결산" onclick="showSub('결산')">🧾 일일결산 <span id="settleBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="운영정기" onclick="showSub('운영정기')">🧹 정기청소 <span id="regOpsBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="고객정보" onclick="showSub('고객정보')">👥 고객정보</button>
     <button class="subtab" data-subtab="차량관리" onclick="showSub('차량관리')">🚗 차량관리 <span id="carBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="발주" onclick="showSub('발주')">📦 발주 <span id="ordBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="견적서" onclick="showSub('견적서')">🧾 견적서</button>
+    <button class="subtab" data-subtab="배치" onclick="showSub('배치')">🗓️ 주간 근무배치</button>
   </div>
 
   <div class="subpg" data-subpg="운영달력">
@@ -2137,7 +2137,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-08b";
+  window.AIHQ_DATA.calSync = "2026-12-08c";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -4500,7 +4500,7 @@ function cancelSettleEdit(){
   updateSettleBtn();
   document.getElementById('f_co').value='limit';   // 회사는 항상 리미트부터 (대표 요청)
   calcLive();
-  showSub('배치');   // 배치표로 복귀
+  showSub('결산');   // 수정 취소하면 결산 화면에 그대로 (배치 탭 저용도라 맨 뒤로 이동됨)
 }
 
 function markPaid(kind,i){
