@@ -2141,7 +2141,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-15b";
+  window.AIHQ_DATA.calSync = "2026-12-15c";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3138,6 +3138,64 @@ function delVehicle(i){
   if(!confirm(v+' 차량을 목록에서 뺄까요? (기존 정비 기록은 남습니다)')) return;
   d.vehicles.splice(i,1); setData(d); render();
 }
+/* ── 정비기록 수정 / 완료처리 / 차량 이름변경 ── */
+let _carEditIdx=null;   // 수정 중인 정비기록 index
+function carEditStart(i){ _carEditIdx=i; renderCars(); }
+function carEditCancel(){ _carEditIdx=null; renderCars(); }
+function carEditSave(i){
+  const d=getData(); const lg=(d.carLogs||[])[i]; if(!lg){ _carEditIdx=null; render(); return; }
+  const g=id=>document.getElementById(id);
+  lg.car=g('ce_car').value; lg.type=g('ce_type').value;
+  lg.date=g('ce_date').value||realToday();
+  lg.next=g('ce_next').value;                  // 비우면 알림 끔
+  lg.cost=+(g('ce_cost').value||0)||0;
+  lg.note=(g('ce_note').value||'').trim();
+  setData(d); _carEditIdx=null; render(); toast('정비 기록을 고쳤어요 ✅');
+}
+function _carNextMonths(type){   // 항목별 다음 점검까지 기본 간격(개월). 완료 처리 후 '다음 예정일' 자동 계산용
+  return ({'엔진오일 교체':6,'차량 점검':6,'소모품(와이퍼·필터 등)':6,'정기검사':12,'보험':12,'타이어':12})[type] || 3;
+}
+function carDone(i){   // 점검 임박/지남 → 오늘 완료로 기록(다음 예정일이 밀려 경고가 사라짐)
+  const d=getData(); const lg=(d.carLogs||[])[i]; if(!lg) return;
+  const today=realToday(); const m=_carNextMonths(lg.type); d.carLogs=d.carLogs||[];
+  d.carLogs.push({car:lg.car, type:lg.type, date:today, next:addMonthsISO(today,m), cost:0, note:'완료 확인'});
+  setData(d); render(); toast(lg.type+' 완료로 기록했어요 ✅ 다음 예정일은 '+m+'개월 뒤로 잡았어요. (필요하면 ✏️로 바꾸세요)');
+}
+let _vehEditIdx=null;   // 이름 바꾸는 중인 차량 index
+function vehEditStart(i){ _vehEditIdx=i; renderCars(); }
+function vehEditCancel(){ _vehEditIdx=null; renderCars(); }
+function vehEditSave(i){
+  const d=getData(); const old=(d.vehicles||[])[i]; if(old==null) return;
+  const nn=(document.getElementById('veh_edit_'+i).value||'').trim();
+  if(!nn){ toast('차량 이름을 입력하세요.'); return; }
+  if(nn===old){ _vehEditIdx=null; renderCars(); return; }
+  if((d.vehicles||[]).indexOf(nn)>=0){ toast('이미 있는 차량 이름이에요.'); return; }
+  d.vehicles[i]=nn;
+  (d.carLogs||[]).forEach(lg=>{ if(lg.car===old) lg.car=nn; });          // 정비기록 연결 유지
+  (d.settlements||[]).forEach(s=>{ if(s.fuelCar===old) s.fuelCar=nn; });  // 주유 집계 연결 유지
+  setData(d); _vehEditIdx=null; render(); toast('차량 이름을 바꿨어요 ✅ (기록·주유도 함께 옮겼어요)');
+}
+function _carEditRowHTML(lg, idx, vehicles){
+  const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const carOpts=(vehicles||[]).map(v=>`<option${v===lg.car?' selected':''}>${esc(v)}</option>`).join('');
+  const types=['엔진오일 교체','차량 점검','타이어','소모품(와이퍼·필터 등)','정기검사','보험','수리','기타'];
+  const typeOpts=types.map(t=>`<option${t===lg.type?' selected':''}>${esc(t)}</option>`).join('');
+  return `<div style="border-top:1px solid var(--line);padding:9px 0">
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">✏️ 기록 수정 중</div>
+    <div class="form-grid" style="gap:8px 10px">
+      <div class="fld"><label>차량</label><select id="ce_car">${carOpts}</select></div>
+      <div class="fld"><label>항목</label><select id="ce_type">${typeOpts}</select></div>
+      <div class="fld"><label>시행일</label><input type="date" id="ce_date" value="${esc(lg.date||'')}"></div>
+      <div class="fld"><label>다음 예정일 <span style="color:var(--muted);font-weight:400;font-size:11px">(비우면 알림 끔)</span></label><input type="date" id="ce_next" value="${esc(lg.next||'')}"></div>
+      <div class="fld"><label>비용</label><input type="number" id="ce_cost" value="${lg.cost||''}"></div>
+      <div class="fld wide"><label>메모</label><input id="ce_note" value="${esc(lg.note||'')}"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:9px">
+      <button onclick="carEditCancel()" style="padding:7px 15px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer">취소</button>
+      <button class="primary" onclick="carEditSave(${idx})" style="padding:7px 17px;border-radius:8px">저장</button>
+    </div>
+  </div>`;
+}
 function carDueCount(d){   // 차량 점검 임박(2주내)·지남 건수 (항목별 최신 기록 기준)
   d=d||getData(); const today=realToday(); const logs=d.carLogs||[];
   const latest={}; logs.forEach(lg=>{ const k=(lg.car||'')+'|'+(lg.type||''); if(!latest[k]||(lg.date||'')>(latest[k].date||'')) latest[k]=lg; });
@@ -3165,17 +3223,25 @@ function renderCars(){
       const vlogs=logs.map((lg,idx)=>({lg,idx})).filter(x=>x.lg.car===v).sort((a,b)=>(b.lg.date||'').localeCompare(a.lg.date||''));
       let dueHTML='';
       const latestByType={};   // 같은 항목은 최신 기록의 '다음 예정일'만 알림(오래된 완료건 제외)
-      vlogs.forEach(x=>{ const t=x.lg.type; if(!latestByType[t] || (x.lg.date||'')>(latestByType[t].date||'')) latestByType[t]=x.lg; });
-      Object.keys(latestByType).forEach(t=>{ const lg=latestByType[t]; if(!lg.next) return;
+      vlogs.forEach(x=>{ const t=x.lg.type; if(!latestByType[t] || (x.lg.date||'')>(latestByType[t].lg.date||'')) latestByType[t]={lg:x.lg, idx:x.idx}; });
+      Object.keys(latestByType).forEach(t=>{ const o=latestByType[t], lg=o.lg; if(!lg.next) return;
         const dd=Math.round((new Date(lg.next)-new Date(today))/86400000);   // 음수=지남
         if(dd<=14){ alertN++; const late=dd<0;
-          dueHTML+=`<span class="pill ${late?'p-late':''}" style="${late?'':'background:var(--daman);color:#fff'};margin:0 5px 5px 0;display:inline-block">${esc(t)} ${late?('⚠️ '+Math.abs(dd)+'일 지남'):('D-'+dd)}</span>`; } });
-      const recent=vlogs.slice(0,4).map(x=>{ const lg=x.lg; return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:5px 0;border-top:1px solid var(--line)">
+          dueHTML+=`<span style="display:inline-flex;align-items:center;gap:5px;margin:0 8px 6px 0">`
+            +`<span class="pill ${late?'p-late':''}" style="${late?'':'background:var(--daman);color:#fff'}">${esc(t)} ${late?('⚠️ '+Math.abs(dd)+'일 지남'):('D-'+dd)}</span>`
+            +`<button onclick="carDone(${o.idx})" title="오늘 완료로 기록하면 경고가 사라져요" style="border:1px solid var(--good);background:transparent;color:var(--good);border-radius:7px;padding:2px 8px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap">✓ 완료</button>`
+            +`</span>`; } });
+      const recent=vlogs.slice(0,4).map(x=>{ const lg=x.lg;
+        if(x.idx===_carEditIdx) return _carEditRowHTML(lg, x.idx, vehicles);
+        return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:5px 0;border-top:1px solid var(--line)">
           <span style="color:var(--muted);min-width:42px">${lg.date?lg.date.slice(5):''}</span><b>${esc(lg.type)}</b>
           ${lg.cost?`<span style="color:var(--good)">${KRW(lg.cost)}</span>`:''}
           ${lg.next?`<span style="color:var(--daman);font-size:11px">다음 ${esc(lg.next)}</span>`:''}
           ${lg.note?`<span style="color:var(--muted);font-size:11px">· ${esc(lg.note)}</span>`:''}
-          <button class="del" style="margin-left:auto" onclick="delCarLog(${x.idx})" title="삭제">✕</button></div>`; }).join('');
+          <span style="margin-left:auto;display:inline-flex;gap:2px">
+            <button class="del" style="color:var(--ink)" onclick="carEditStart(${x.idx})" title="수정">✏️</button>
+            <button class="del" onclick="delCarLog(${x.idx})" title="삭제">✕</button>
+          </span></div>`; }).join('');
       return `<div class="card" style="margin-top:14px">
         <h2 style="font-size:15px">🚗 ${esc(v)} <span style="font-weight:500;color:var(--muted);font-size:11.5px;margin-left:6px">주유 이번달 ${KRW(fMon[v]||0)} · 누적 ${KRW(fAll[v]||0)}</span></h2>
         ${dueHTML?`<div style="margin:6px 0 2px">${dueHTML}</div>`:'<div style="font-size:12px;color:var(--muted);margin:4px 0">예정된 점검 없음</div>'}
@@ -3184,7 +3250,13 @@ function renderCars(){
     }).join('') : '<div class="card" style="margin-top:14px;color:var(--muted);font-size:13px">등록된 차량이 없습니다. 아래에서 추가하세요.</div>';
   }
   const carListEl=document.getElementById('carList');
-  if(carListEl) carListEl.innerHTML = vehicles.length? vehicles.map((v,i)=>`<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;margin:0 6px 6px 0;font-size:13px">${esc(v)} <button class="del" onclick="delVehicle(${i})" title="삭제">✕</button></span>`).join('') : '<span style="color:var(--muted);font-size:13px">차량 없음</span>';
+  if(carListEl) carListEl.innerHTML = vehicles.length? vehicles.map((v,i)=>{
+    if(i===_vehEditIdx) return `<span style="display:inline-flex;align-items:center;gap:5px;border:1px solid var(--daman);border-radius:8px;padding:4px 8px;margin:0 6px 6px 0">`
+      +`<input id="veh_edit_${i}" value="${esc(v)}" style="width:118px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px">`
+      +`<button class="primary" style="padding:4px 11px;border-radius:7px;font-size:12px" onclick="vehEditSave(${i})">저장</button>`
+      +`<button class="del" onclick="vehEditCancel()" title="취소">✕</button></span>`;
+    return `<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;margin:0 6px 6px 0;font-size:13px">${esc(v)} <button class="del" style="color:var(--ink)" onclick="vehEditStart(${i})" title="이름 바꾸기">✏️</button> <button class="del" onclick="delVehicle(${i})" title="삭제">✕</button></span>`;
+  }).join('') : '<span style="color:var(--muted);font-size:13px">차량 없음</span>';
   const cs=document.getElementById('carSummary'); if(cs) cs.textContent = alertN>0?`⚠️ 점검 임박·지남 ${alertN}건`:'점검 일정 여유 ✅';
   const b=document.getElementById('carBadge'); if(b){ b.textContent=alertN>0?('❗'+alertN):''; b.className='tabbadge'+(alertN>0?' on':''); }
 }
