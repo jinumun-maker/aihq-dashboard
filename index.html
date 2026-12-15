@@ -215,8 +215,10 @@
   .vcopy{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer}
   .vcopy:hover{background:var(--line)}
   .vmemo{font-size:12.5px;color:var(--muted);margin-top:7px}
-  .vrow-act button{background:none;border:none;font-size:16px;cursor:pointer;opacity:.6;padding:4px}
+  .vrow-act{display:flex;gap:1px;flex-shrink:0}
+  .vrow-act button{background:none;border:none;font-size:16px;cursor:pointer;opacity:.6;padding:4px;line-height:1}
   .vrow-act button:hover{opacity:1}
+  .vrow-act button[disabled]{opacity:.2;cursor:default}
   .vempty{text-align:center;color:var(--muted);font-size:13px;padding:24px}
   .schmemo{margin:5px 0 3px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:9px}
   .schmemo .mlbl{font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:3px}
@@ -2137,7 +2139,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-08c";
+  window.AIHQ_DATA.calSync = "2026-12-15";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -6527,6 +6529,14 @@ function vaultDel(id){
   if(!confirm('"'+(it.site||'이 항목')+'" 로그인 정보를 삭제할까요?')) return;
   d.vault.items=d.vault.items.filter(x=>x.id!==id); setData(d); render(); showSub('보관함');
 }
+function vaultMove(id, dir){
+  const d=getData(); if(!d.vault||!Array.isArray(d.vault.items)) return;
+  const items=d.vault.items, i=items.findIndex(x=>x.id===id);
+  if(i<0) return;
+  const j=i+dir; if(j<0||j>=items.length) return;
+  const t=items[i]; items[i]=items[j]; items[j]=t;   // 자리만 맞바꿈 — 비번은 건드리지 않음
+  setData(d); renderVault();
+}
 function vaultResetAsk(){
   if(!confirm('PIN을 잊으면 저장된 비밀번호는 암호화되어 있어 복구할 수 없어요.\n\n보관함을 초기화하고 새 PIN으로 다시 시작할까요?\n(지금 저장된 로그인 정보는 모두 삭제됩니다)')) return;
   if(!confirm('정말 초기화할까요? 되돌릴 수 없습니다.')) return;
@@ -6560,17 +6570,19 @@ async function renderVault(){
   const items=v.items||[]; _vaultPlain={};
   if(!items.length){ host.innerHTML='<div class="vempty">아직 저장된 로그인이 없어요. 위에서 ＋ 저장으로 추가하세요.</div>'; return; }
   try{
-    const parts=await Promise.all(items.map(async it=>{
-      try{ const o=await _vDec(_vaultKey, it.sec); _vaultPlain[it.id]={u:o.u||'', p:o.p||''}; return (it.id===_vaultEditId) ? _vaultEditHTML(it) : _vaultRowHTML(it); }
+    const parts=await Promise.all(items.map(async (it,idx)=>{
+      try{ const o=await _vDec(_vaultKey, it.sec); _vaultPlain[it.id]={u:o.u||'', p:o.p||''}; return (it.id===_vaultEditId) ? _vaultEditHTML(it) : _vaultRowHTML(it, idx, items.length); }
       catch(e){ return '<div class="vrow"><div class="vrow-main"><div class="vsite">🔖 '+escHtml(it.site)+'</div><div style="color:var(--warn);font-size:12.5px">⚠️ 이 항목은 지금 PIN으로 열 수 없어요.</div></div><div class="vrow-act"><button title="삭제" onclick="vaultDel(\''+it.id+'\')">🗑</button></div></div>'; }
     }));
     host.innerHTML=parts.join('');
   }catch(e){ host.innerHTML='<div class="vempty">목록을 불러오지 못했어요.</div>'; }
 }
-function _vaultRowHTML(it){
+function _vaultRowHTML(it, idx, total){
   const rec=_vaultPlain[it.id]||{u:'',p:''};
   let link='';
   if(it.url){ let u=it.url; if(!/^https?:\/\//i.test(u)) u='https://'+u; link=' <a href="'+escHtml(u)+'" target="_blank" rel="noopener" style="font-size:12px;text-decoration:none;font-weight:600">↗ 열기</a>'; }
+  const up=(idx>0)?'<button title="위로 올리기" onclick="vaultMove(\''+it.id+'\',-1)">⬆️</button>':'<button title="맨 위예요" disabled>⬆️</button>';
+  const down=(idx<total-1)?'<button title="아래로 내리기" onclick="vaultMove(\''+it.id+'\',1)">⬇️</button>':'<button title="맨 아래예요" disabled>⬇️</button>';
   return '<div class="vrow"><div class="vrow-main">'
     +'<div class="vsite">🔖 '+escHtml(it.site)+link+'</div>'
     +'<div class="vfield"><span class="vlabel">아이디</span><span class="vval">'+escHtml(rec.u||'-')+'</span>'+(rec.u?'<button class="vcopy" onclick="vaultCopy(\''+it.id+'\',\'u\',event)">복사</button>':'')+'</div>'
@@ -6578,7 +6590,7 @@ function _vaultRowHTML(it){
       +'<button class="vcopy" id="vtog_'+it.id+'" onclick="vaultToggle(\''+it.id+'\')">👁 보기</button>'
       +(rec.p?'<button class="vcopy" onclick="vaultCopy(\''+it.id+'\',\'p\',event)">복사</button>':'')+'</div>'
     +(it.memo?'<div class="vmemo">📝 '+escHtml(it.memo)+'</div>':'')
-    +'</div><div class="vrow-act"><button title="수정" onclick="vaultEditStart(\''+it.id+'\')">✏️</button><button title="삭제" onclick="vaultDel(\''+it.id+'\')">🗑</button></div></div>';
+    +'</div><div class="vrow-act">'+up+down+'<button title="수정" onclick="vaultEditStart(\''+it.id+'\')">✏️</button><button title="삭제" onclick="vaultDel(\''+it.id+'\')">🗑</button></div></div>';
 }
 function _vaultEditHTML(it){
   const rec=_vaultPlain[it.id]||{u:'',p:''}; const v=s=>escHtml(s||'');
