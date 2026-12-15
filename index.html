@@ -582,6 +582,7 @@
     <button class="subtab" data-subtab="결산" onclick="showSub('결산')">🧾 일일결산 <span id="settleBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="운영정기" onclick="showSub('운영정기')">🧹 정기청소 <span id="regOpsBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="고객정보" onclick="showSub('고객정보')">👥 고객정보</button>
+    <button class="subtab" data-subtab="고객대응" onclick="showSub('고객대응')">📞 고객대응 <span id="csBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="차량관리" onclick="showSub('차량관리')">🚗 차량관리 <span id="carBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="발주" onclick="showSub('발주')">📦 발주 <span id="ordBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="견적서" onclick="showSub('견적서')">🧾 견적서</button>
@@ -760,6 +761,33 @@
       <tbody id="custRows"></tbody></table></div>
   </div>
   </div><!-- /고객정보 -->
+
+  <div class="subpg" data-subpg="고객대응" style="display:none">
+    <div class="card" style="margin-top:22px">
+      <h2>📞 고객대응 <span style="font-weight:500;color:var(--muted);font-size:12px">불만·하자·재방문 접수 → 처리중 → 완료 · 모든 기기 공유</span></h2>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.75;margin:2px 0 10px">고객 연락을 받으면 <b>현장과 내용만</b> 먼저 적어두세요. 담당자와 방문일은 나중에 채워도 돼요.</div>
+      <div style="margin:4px 0 2px"><button class="primary" onclick="csAddToggle()">＋ 접수하기</button></div>
+      <div id="csForm" style="display:none;margin-top:10px">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="fld wide"><label>현장 이름 <span style="color:var(--warn)">*필수</span></label><input id="cs_site" list="csSiteList" autocomplete="off" onchange="csSitePick()" placeholder="현장 이름을 적거나 골라주세요"><datalist id="csSiteList"></datalist></div>
+          <div class="fld wide"><label>고객이 하신 말씀 <span style="color:var(--warn)">*필수</span></label><textarea id="cs_body" rows="3" placeholder="예: 주방 후드에 기름때가 남아 있다고 하심"></textarea></div>
+          <div class="fld"><label>종류</label><select id="cs_type"><option>불만·하자</option><option>재방문 요청</option><option>파손·분실</option><option>추가 작업 요청</option><option>기타</option></select></div>
+          <div class="fld"><label>회사</label><select id="cs_co"><option value="limit">리미트</option><option value="daman">다만산업</option></select></div>
+          <div class="fld wide"><label>고객 연락처</label><input id="cs_contact" placeholder="예: 김사장 010-0000-0000"></div>
+          <div class="fld"><label>접수일</label><input id="cs_date" type="date"></div>
+          <div class="fld"><label>방문·처리 예정일</label><input id="cs_due" type="date"></div>
+          <div class="fld wide"><label>담당자</label><input id="cs_mgr" placeholder="예: 소이"></div>
+        </div>
+        <div style="margin:10px 0 2px;text-align:right">
+          <button onclick="csAddToggle()" style="font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;margin-right:6px">취소</button>
+          <button class="primary" id="csSaveBtn" onclick="csSave()">접수 저장</button>
+        </div>
+      </div>
+      <div style="margin-top:14px"><input id="csSearch" oninput="csSearchDo(this.value)" placeholder="🔍 현장·연락처·내용 검색" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px"></div>
+      <div id="csBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
+      <div id="csList" style="margin-top:10px"></div>
+    </div>
+  </div><!-- /고객대응 -->
 
   <div class="subpg" data-subpg="차량관리">
   <div class="card entry" style="margin-top:22px">
@@ -2141,7 +2169,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-15c";
+  window.AIHQ_DATA.calSync = "2026-12-15d";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3566,6 +3594,7 @@ function render(){
   renderDev();
   if(typeof renderSuggestions==='function') renderSuggestions();
   if(typeof renderWorklog==='function') renderWorklog();
+  if(typeof renderCs==='function') renderCs();
   renderPurchases();
   renderPayReqs();
   renderCars();
@@ -7039,6 +7068,177 @@ function renderWorklog(){
       +_wlRow('인원',e.crew)+_wlRow('방법',e.method)+_wlRow('약품',e.chem)+_wlRow('메모',e.note)
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;justify-content:flex-end">'+delUI+'</div>'
     +'</div>';
+  }).join('');
+}
+
+/* ── 📞 고객대응 (불만·하자·재방문: 접수 → 처리중 → 완료) ── */
+var _csEditId='', _csAuto='', _csDelId='', _csDoneId='', _csDraft='', _csUndo=null, CS_Q='', CS_F='open';
+var CS_ST={ 'new':{name:'접수',c:'#e11d48'}, doing:{name:'처리중',c:'#f59e0b'}, done:{name:'완료',c:'#16a34a'} };
+function _csData(){ var d=getData(); if(!Array.isArray(d.csCases)) d.csCases=[]; return d; }
+function _csFind(d,id){ return (d.csCases||[]).filter(function(x){ return x&&x.id===id; })[0]||null; }
+function _csSt(x){ return CS_ST[x.status]?x.status:'new'; }
+function _csLate(x){ return _csSt(x)!=='done' && !!x.due && x.due<realToday(); }
+
+// 이미 입력된 현장(일일결산·일정)을 최근 순으로 모아 자동완성에 쓴다
+function _csSites(){
+  var d=getData(), seen={}, out=[];
+  var rows=(d.settlements||[]).concat(d.schedule||[]).filter(function(s){ return s&&s.site; });
+  rows.sort(function(a,b){ return (a.date||'')<(b.date||'')?1:((a.date||'')>(b.date||'')?-1:0); });
+  rows.forEach(function(s){
+    var k=String(s.site).trim(); if(!k) return;
+    if(!seen[k]){ seen[k]={site:k,co:s.co||'',contact:''}; out.push(seen[k]); }
+    if(!seen[k].contact && s.contact) seen[k].contact=String(s.contact).trim();
+  });
+  return out;
+}
+function _csFillSites(){
+  var dl=document.getElementById('csSiteList'); if(!dl) return;
+  dl.innerHTML=_csSites().slice(0,300).map(function(s){ return '<option value="'+escHtml(s.site)+'"></option>'; }).join('');
+}
+function csSitePick(){
+  var v=_wlVal('cs_site');
+  var hit=_csSites().filter(function(s){ return s.site===v; })[0];
+  var cur=_wlVal('cs_contact');
+  if(!cur || cur===_csAuto){ _csAuto=hit?hit.contact:''; _wlSet('cs_contact',_csAuto); }   // 자동으로 채운 연락처만 바꾸고, 직접 적은 건 그대로 둔다
+  if(hit && !_csEditId && (hit.co==='limit'||hit.co==='daman')) _wlSet('cs_co',hit.co);
+}
+function _csFormOpen(x){
+  _csAuto='';
+  _csFillSites();
+  _wlSet('cs_site',x.site||''); _wlSet('cs_body',x.body||''); _wlSet('cs_type',x.type||'불만·하자');
+  _wlSet('cs_co',x.co==='daman'?'daman':'limit'); _wlSet('cs_contact',x.contact||'');
+  _wlSet('cs_date',x.date||realToday()); _wlSet('cs_due',x.due||''); _wlSet('cs_mgr',x.mgr||'');
+  var b=document.getElementById('csSaveBtn'); if(b) b.textContent=_csEditId?'수정 저장':'접수 저장';
+  var f=document.getElementById('csForm'); if(f){ f.style.display='block'; try{ f.scrollIntoView({behavior:'smooth',block:'center'}); }catch(err){} }
+}
+function csAddToggle(){
+  var f=document.getElementById('csForm'); if(!f) return;
+  if(f.style.display!=='none'){ f.style.display='none'; _csEditId=''; return; }
+  _csEditId=''; _csFormOpen({});
+  var s=document.getElementById('cs_site'); if(s) s.focus();
+}
+function csSave(){
+  var miss=!_wlVal('cs_site')?['cs_site','현장 이름을 적어주세요.']:(!_wlVal('cs_body')?['cs_body','고객이 하신 말씀을 적어주세요.']:null);
+  if(miss){ toast(miss[1]); document.getElementById(miss[0]).focus(); return; }
+  var d=_csData(), x;
+  if(_csEditId){
+    x=_csFind(d,_csEditId);
+    if(!x){ toast('다른 기기에서 삭제된 건이에요. 다시 접수해 주세요.'); _csEditId=''; document.getElementById('csSaveBtn').textContent='접수 저장'; return; }
+    x.edited=realToday();
+  } else {
+    x={ id:'c'+Date.now()+Math.floor(Math.random()*1000), status:'new', result:'', doneDate:'', edited:'', ts:Date.now() };
+    d.csCases.push(x);
+    CS_F='open'; CS_Q=''; _wlSet('csSearch','');
+  }
+  x.site=_wlVal('cs_site'); x.body=_wlVal('cs_body'); x.type=_wlVal('cs_type'); x.co=_wlVal('cs_co');
+  x.contact=_wlVal('cs_contact'); x.date=_wlVal('cs_date')||realToday(); x.due=_wlVal('cs_due'); x.mgr=_wlVal('cs_mgr');
+  setData(d); toast(_csEditId?'수정했어요.':'접수했어요.');
+  _csEditId=''; document.getElementById('csForm').style.display='none';
+  render();
+}
+function csEdit(id){ var x=_csFind(getData(),id); if(!x) return; _csEditId=id; _csFormOpen(x); }
+function csStatus(id,st){
+  var d=_csData(), x=_csFind(d,id); if(!x) return;
+  x.status=st; if(st!=='done') x.doneDate='';
+  setData(d); _csDoneId=''; toast(CS_ST[st].name+' 상태로 바꿨어요.'); render();
+}
+function csDoneAsk(id){
+  var x=_csFind(getData(),id); if(!x) return;
+  _csDoneId=id; _csDelId=''; _csDraft=x.result||''; renderCs(true);
+  var t=document.getElementById('cs_result'); if(t) t.focus();
+}
+function csDoneCancel(){ _csDoneId=''; renderCs(true); }
+function csDone(id){
+  var d=_csData(), x=_csFind(d,id); if(!x) return;
+  x.result=String(_csDraft||'').trim(); x.status='done'; x.doneDate=realToday();
+  setData(d); _csDoneId=''; _csDraft=''; toast('완료로 바꿨어요.'); render();
+}
+function csDelAsk(id){ _csDelId=id; _csDoneId=''; renderCs(true); }
+function csDelCancel(){ _csDelId=''; renderCs(true); }
+function csDel(id){
+  var d=_csData(), x=_csFind(d,id); if(!x) return;
+  d.csCases=d.csCases.filter(function(y){ return !(y&&y.id===id); });
+  setData(d); _csDelId=''; _csUndo=x; toast('삭제했어요.'); render();
+}
+function csUndo(){
+  if(!_csUndo) return;
+  var d=_csData(); if(!_csFind(d,_csUndo.id)) d.csCases.push(_csUndo);
+  _csUndo=null; setData(d); toast('되돌렸어요.'); render();
+}
+function csUndoDismiss(){ _csUndo=null; renderCs(true); }
+function csSearchDo(v){ CS_Q=String(v||''); renderCs(true); }
+function csFilter(f){ CS_F=f; renderCs(true); }
+
+function renderCs(force){
+  var mount=document.getElementById('csList'); if(!mount) return;
+  var all=(getData().csCases||[]).filter(function(x){ return !!x; });
+  var n={open:0,'new':0,doing:0,done:0}, late=0;
+  all.forEach(function(x){ var s=_csSt(x); n[s]++; if(s!=='done') n.open++; if(_csLate(x)) late++; });
+  var b=document.getElementById('csBadge');
+  if(b){ b.textContent=n.open?((late?'❗':'')+n.open):''; b.className='tabbadge'+(n.open?' on':'')+(n.open&&!late?' count':''); }
+  // 처리 결과를 적는 중에 다른 기기 변경이 들어와도 입력칸을 다시 그리지 않는다
+  var act=document.activeElement;
+  if(!force && _csDoneId && act && act.id==='cs_result') return;
+
+  var bar=document.getElementById('csBar');
+  if(bar) bar.innerHTML=[['open','미완료',n.open],['new','접수',n['new']],['doing','처리중',n.doing],['done','완료',n.done],['all','전체',all.length]].map(function(t){
+    var on=CS_F===t[0];
+    return '<button class="pill" onclick="csFilter(\''+t[0]+'\')" style="cursor:pointer;padding:6px 12px;border:1px solid '+(on?'var(--limit)':'var(--line)')+';background:'+(on?'rgba(37,99,235,.12)':'var(--bg)')+';color:'+(on?'var(--limit)':'var(--muted)')+';font-weight:'+(on?'700':'500')+'">'+t[1]+' '+t[2]+'</button>';
+  }).join('');
+
+  var undo=_csUndo?('<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;background:rgba(245,158,11,.10)">'
+    +'<span style="font-size:12.5px;color:var(--muted)">방금 <b style="color:var(--ink)">'+escHtml(_csUndo.site)+'</b> 건을 삭제했어요.</span>'
+    +'<span style="margin-left:auto;display:flex;gap:6px;flex-shrink:0"><button class="del" style="color:var(--limit);font-weight:700" onclick="csUndo()">↩ 되돌리기</button><button class="del" onclick="csUndoDismiss()">닫기</button></span></div>'):'';
+
+  var q=CS_Q.trim().toLowerCase();
+  var list=all.filter(function(x){
+    var s=_csSt(x);
+    if(CS_F==='open' ? s==='done' : (CS_F!=='all' && s!==CS_F)) return false;
+    return !q || [x.site,x.contact,x.body,x.result,x.mgr,x.type].join(' ').toLowerCase().indexOf(q)>=0;
+  });
+  // 미완료 먼저(예정일 빠른 순, 예정일 없는 건은 그 뒤) → 완료는 최근 순
+  list.sort(function(a,b){
+    var ad=_csSt(a)==='done', bd=_csSt(b)==='done';
+    if(ad!==bd) return ad?1:-1;
+    if(ad){ if((a.doneDate||'')!==(b.doneDate||'')) return (a.doneDate||'')<(b.doneDate||'')?1:-1; return (b.ts||0)-(a.ts||0); }
+    var x=a.due||'9999', y=b.due||'9999';
+    return x!==y ? (x<y?-1:1) : (a.ts||0)-(b.ts||0);
+  });
+  if(!list.length){
+    mount.innerHTML=undo+'<div style="color:var(--muted);font-size:13px;line-height:1.8;padding:10px 2px">'+(!all.length?'아직 접수된 건이 없어요. 고객 연락을 받으면 위 <b>＋ 접수하기</b>를 눌러주세요.':(q?'검색에 맞는 건이 없어요.':(CS_F==='open'?'처리할 건이 없어요. 지난 건은 <b>완료</b>에서 볼 수 있어요.':'해당하는 건이 없어요.')))+'</div>';
+    return;
+  }
+  var btn=function(fn,label,style){ return '<button onclick="'+fn+'" style="font-family:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;'+style+'">'+label+'</button>'; };
+  var plain='border:1px solid var(--line);background:var(--bg);color:var(--ink)', solid='border:1px solid var(--limit);background:var(--limit);color:#fff';
+  mount.innerHTML=undo+list.map(function(x){
+    var s=_csSt(x), st=CS_ST[s], co=_wlCo(x.co), id=escHtml(x.id), L=_csLate(x);
+    var tel=(String(x.contact||'').match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/)||[])[0];
+    var act2;
+    if(_csDoneId===x.id){
+      act2='<div class="fld" style="margin-top:10px"><label>어떻게 처리했나요? (선택)</label><textarea id="cs_result" rows="2" oninput="_csDraft=this.value" placeholder="예: 방문해서 후드 재청소, 고객 확인 받음">'+escHtml(_csDraft)+'</textarea></div>'
+        +'<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">'+btn('csDoneCancel()','취소',plain)+btn('csDone(\''+id+'\')','완료 저장',solid)+'</div>';
+    } else {
+      var main= s==='new' ? btn('csStatus(\''+id+'\',\'doing\')','처리 시작',solid)+btn('csDoneAsk(\''+id+'\')','바로 완료',plain)
+        : s==='doing' ? btn('csDoneAsk(\''+id+'\')','완료하기',solid)+btn('csStatus(\''+id+'\',\'new\')','↩ 접수로',plain)
+        : btn('csStatus(\''+id+'\',\'doing\')','↩ 처리중으로',plain);
+      var del= _csDelId===x.id
+        ? '<span style="font-size:12px;color:var(--warn)">삭제할까요? <button class="del" style="color:var(--warn);font-weight:700" onclick="csDel(\''+id+'\')">삭제</button> <button class="del" onclick="csDelCancel()">취소</button></span>'
+        : '<button class="del" onclick="csEdit(\''+id+'\')">✏️ 수정</button><button class="del" onclick="csDelAsk(\''+id+'\')">🗑 삭제</button>';
+      act2='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px">'+main+'<span style="margin-left:auto;display:flex;gap:6px">'+del+'</span></div>';
+    }
+    return '<div style="border:1px solid '+(L?'var(--warn)':'var(--line)')+';border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--card)">'
+      +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
+        +'<span class="pill" style="background:'+st.c+'22;color:'+st.c+';font-weight:700">'+st.name+'</span>'
+        +'<span class="pill" style="background:'+co.c+'22;color:'+co.c+';font-weight:700">'+co.name+'</span>'
+        +'<span style="font-size:12px;color:var(--muted)">'+escHtml(x.type||'')+'</span>'
+        +'<span style="margin-left:auto;font-size:11.5px;color:var(--muted)">'+escHtml(x.date||'')+' 접수'+(x.edited?' · 수정됨':'')+'</span>'
+      +'</div>'
+      +'<div style="font-size:15px;font-weight:800;color:var(--ink);margin-top:7px;word-break:break-word">'+escHtml(x.site||'')+'</div>'
+      +_wlRow('내용',x.body)+_wlRow('담당',x.mgr)
+      +(x.due?'<div style="display:flex;gap:8px;margin-top:5px;font-size:13px"><span style="flex:0 0 44px;color:var(--muted);font-weight:600">예정</span><span style="color:'+(L?'var(--warn)':'var(--ink)')+';font-weight:'+(L?'700':'400')+'">'+escHtml(x.due)+(L?' · 예정일이 지났어요':'')+'</span></div>':'')
+      +(x.contact?'<div style="display:flex;gap:8px;margin-top:5px;font-size:13px"><span style="flex:0 0 44px;color:var(--muted);font-weight:600">연락</span><span>'+escHtml(x.contact)+(tel?' <a href="tel:'+tel.replace(/\D/g,'')+'" style="color:var(--limit);font-weight:700;margin-left:6px">전화하기</a>':'')+'</span></div>':'')
+      +(s==='done'?_wlRow('처리',(x.result||'(적은 내용 없음)')+(x.doneDate?'\n'+x.doneDate+' 완료':'')):'')
+      +act2+'</div>';
   }).join('');
 }
 
