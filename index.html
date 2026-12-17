@@ -578,6 +578,7 @@
     <div class="sumrow" id="opsSummary"></div>
   </div>
   <div class="subtabs">
+    <button class="subtab" data-subtab="운영업무" onclick="showSub('운영업무')">📋 업무정리</button>
     <button class="subtab" data-subtab="운영달력" onclick="showSub('운영달력')">📅 일정 달력 <span id="opsMsgBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="결산" onclick="showSub('결산')">🧾 일일결산 <span id="settleBadge" class="tabbadge"></span></button>
     <button class="subtab" data-subtab="운영정기" onclick="showSub('운영정기')">🧹 정기청소 <span id="regOpsBadge" class="tabbadge"></span></button>
@@ -589,7 +590,18 @@
     <button class="subtab" data-subtab="배치" onclick="showSub('배치')">🗓️ 주간 근무배치</button>
   </div>
 
-  <div class="subpg" data-subpg="운영달력">
+  <!-- 📋 업무정리 (일정 달력에서 분리) : 개인 일일 업무정리 + 운영팀 공유 보드 -->
+  <div class="subpg" data-subpg="운영업무">
+    <div class="card" style="margin-top:22px">
+      <h2>📝 일일 업무정리 <span style="font-weight:500;color:var(--muted);font-size:12px">오늘 한 일을 각자 기록 · 대표님과 본인만 볼 수 있어요</span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <input type="date" id="od_date" style="padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px">
+        <input id="od_text" placeholder="오늘 한 일 (예: ○○아파트 입주청소 2건 완료 / 자재 발주)" onkeydown="if(event.key==='Enter')opsDailyAdd()" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px">
+        <button class="primary" onclick="opsDailyAdd()" style="padding:9px 16px;border-radius:8px">＋ 기록</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">💡 내가 쓴 건 나와 대표님만 봐요. 다른 팀원 것은 보이지 않아요.</div>
+      <div id="odList" style="margin-top:6px"></div>
+    </div>
     <div class="card" style="margin-top:22px">
       <h2>📋 운영팀 업무정리 <span style="font-weight:500;color:var(--muted);font-size:12px">할 일을 카드로 · 마감일·우선순위 · 모든 기기 공유</span></h2>
       <div class="brdadd">
@@ -602,6 +614,9 @@
       </div>
       <div class="board" id="brd_ops"></div>
     </div>
+  </div><!-- /운영업무 -->
+
+  <div class="subpg" data-subpg="운영달력">
     <div class="card" style="margin-top:22px">
       <h2>📅 이번 달 현장 일정 <span style="font-weight:500;color:var(--muted);font-size:12px">배치·미팅 한눈에</span></h2>
       <div id="calGridOps"></div>
@@ -2169,7 +2184,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-15d";
+  window.AIHQ_DATA.calSync = "2026-12-17";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -2483,6 +2498,7 @@ function _seed(data){    // 메시지·지원사업 시드/마이그레이션 (�
   if(!Array.isArray(data.laborers)) data.laborers=[];   // 🪪 일용직 인적사항(주민번호는 암호화 저장)
   if(!Array.isArray(data.vehicles)) data.vehicles=['G80','카니발','스타렉스(검정)','스타리아(흰색)','봉고탑차'];
   if(!Array.isArray(data.carLogs)) data.carLogs=[];   // 차량 정비/점검 기록 [{car,type,date,next,note,cost}]
+  if(!Array.isArray(data.opsDaily)) data.opsDaily=[];  // 운영팀 일일 업무정리(개인) [{id,date,who,name,text}] — 대표+작성자만 열람
   // ── 👷 인사팀 ──
   if(!Array.isArray(data.recruits)) data.recruits=[];   // 지원자 [{name,contact,from,job,co,date,status,note}]
   if(!Array.isArray(data.jobAds))   data.jobAds=[];     // 구인공고 문구 [{title,body,date}]
@@ -3595,6 +3611,7 @@ function render(){
   if(typeof renderSuggestions==='function') renderSuggestions();
   if(typeof renderWorklog==='function') renderWorklog();
   if(typeof renderCs==='function') renderCs();
+  if(typeof renderOpsDaily==='function') renderOpsDaily();
   renderPurchases();
   renderPayReqs();
   renderCars();
@@ -6232,6 +6249,60 @@ function _myPersonal(d){
   if(!Array.isArray(p.todos)) p.todos=[];
   if(typeof p.memo!=='string') p.memo='';
   return p;
+}
+/* ── 운영팀 일일 업무정리(개인) : 대표+작성자만 열람 ── */
+var _odEditId='';
+function opsDailyAdd(){
+  var te=document.getElementById('od_text'); if(!te) return;
+  var txt=(te.value||'').trim(); if(!txt){ toast('오늘 한 일을 입력하세요.'); return; }
+  var de=document.getElementById('od_date'); var date=(de&&de.value)||realToday();
+  var d=getData(); d.opsDaily=d.opsDaily||[];
+  d.opsDaily.push({id:'od'+Date.now()+Math.random().toString(36).slice(2,5), date:date, who:_meKey(), name:(typeof _whoName==='function'?_whoName():'담당자'), text:txt});
+  setData(d); te.value=''; render(); toast('오늘 업무를 기록했어요 ✅');
+}
+function opsDailyEditStart(id){ _odEditId=id; render(); setTimeout(function(){ var b=document.getElementById('od_edit_'+id); if(b){ b.focus(); try{ b.select(); }catch(_e){} } },30); }
+function opsDailyEditCancel(){ _odEditId=''; render(); }
+function opsDailyEditSave(id){
+  var d=getData(), it=(d.opsDaily||[]).find(function(x){return x.id===id;});
+  if(!it){ _odEditId=''; render(); return; }
+  if(!(it.who===_meKey() || CURRENT_ROLE==='대표')){ toast('본인 기록만 고칠 수 있어요.'); return; }
+  var b=document.getElementById('od_edit_'+id), db=document.getElementById('od_editdate_'+id);
+  var v=(b&&b.value||'').trim(); if(v) it.text=v;
+  if(db&&db.value) it.date=db.value;
+  _odEditId=''; setData(d); render(); toast('고쳤어요 ✅');
+}
+function opsDailyDel(id){
+  var d=getData(); var it=(d.opsDaily||[]).find(function(x){return x.id===id;}); if(!it) return;
+  if(!(it.who===_meKey() || CURRENT_ROLE==='대표')){ toast('본인 기록만 지울 수 있어요.'); return; }
+  if(!confirm('이 일일 업무정리를 지울까요?')) return;
+  d.opsDaily=(d.opsDaily||[]).filter(function(x){return x.id!==id;}); setData(d); render();
+}
+function renderOpsDaily(){
+  var host=document.getElementById('odList'); if(!host) return;
+  var de=document.getElementById('od_date'); if(de && !de.value) de.value=realToday();
+  var d=getData(); var boss=(CURRENT_ROLE==='대표'); var mine=_meKey();
+  var esc=function(t){return String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
+  var list=(d.opsDaily||[]).filter(function(e){ return boss || e.who===mine; });
+  list.sort(function(a,b){ var c=(b.date||'').localeCompare(a.date||''); return c!==0?c:((b.id||'')<(a.id||'')?-1:1); });  // 최신 날짜 먼저
+  if(!list.length){ host.innerHTML='<div style="color:var(--muted);font-size:13px;padding:14px 2px">아직 기록이 없어요. 위에 오늘 한 일을 적어보세요.</div>'; return; }
+  host.innerHTML=list.map(function(e){
+    if(e.id===_odEditId){
+      return '<div style="border-top:1px solid var(--line);padding:9px 0"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+        +'<input type="date" id="od_editdate_'+e.id+'" value="'+esc(e.date)+'" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px">'
+        +'<input id="od_edit_'+e.id+'" value="'+esc(e.text)+'" style="flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px">'
+        +'<button class="primary" style="padding:7px 14px;border-radius:8px" onclick="opsDailyEditSave(\''+e.id+'\')">저장</button>'
+        +'<button class="del" onclick="opsDailyEditCancel()" title="취소">✕</button></div></div>';
+    }
+    var canEdit=(e.who===mine), canDel=(e.who===mine||boss);
+    return '<div style="display:flex;gap:9px;align-items:flex-start;flex-wrap:wrap;font-size:13px;padding:8px 0;border-top:1px solid var(--line)">'
+      +'<span style="color:var(--muted);min-width:44px;font-size:12px">'+(e.date?esc(e.date).slice(5):'')+'</span>'
+      +(boss?'<span style="font-size:11px;font-weight:700;color:var(--daman);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 7px">'+esc(e.name||'')+'</span>':'')
+      +'<span style="flex:1;min-width:120px;white-space:pre-wrap;word-break:break-word">'+esc(e.text)+'</span>'
+      +'<span style="display:inline-flex;gap:2px;margin-left:auto">'
+      +(canEdit?'<button class="del" style="color:var(--ink)" onclick="opsDailyEditStart(\''+e.id+'\')" title="수정">✏️</button>':'')
+      +(canDel?'<button class="del" onclick="opsDailyDel(\''+e.id+'\')" title="삭제">✕</button>':'')
+      +'</span></div>';
+  }).join('');
 }
 function pmAddTodo(){
   var el=document.getElementById('pm_todo'); if(!el) return;
