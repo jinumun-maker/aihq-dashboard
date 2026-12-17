@@ -753,6 +753,21 @@
     <div id="settleHistPager"></div>
   </div>
 
+  <!-- ===== 💳 개인경비 청구 (선지출 → 재무팀 결제요청으로 전달) ===== -->
+  <div class="card entry" style="margin-top:22px">
+    <h2>💳 개인경비 청구 <span style="font-weight:500;color:var(--muted);font-size:12px">현장에서 개인 돈으로 먼저 쓴 것 · 올리면 재무팀이 확인하고 돌려줘요</span></h2>
+    <div class="form-grid">
+      <div class="fld"><label>날짜</label><input type="date" id="oe_date"></div>
+      <div class="fld"><label>분류</label><select id="oe_cat"><option>주유</option><option>식대</option><option>소모품</option><option>주차·통행료</option><option>기타</option></select></div>
+      <div class="fld"><label>금액 (원)</label><input type="number" id="oe_amount" placeholder="0"></div>
+      <div class="fld wide"><label>사유·내용</label><input id="oe_item" placeholder="예: △△현장 가는 길 주유 / 자재 긴급구매"></div>
+      <div class="fld wide"><label>현장 (선택)</label><input id="oe_site" placeholder="예: ○○아파트"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin:8px 0">💡 <b>일일결산에 이미 넣은 비용은 또 올리지 마세요</b> (이중계산 방지). 여기엔 내 돈으로 <b>먼저 낸 것</b>만 올려요. 올린 건 재무팀이 확인하면 <b>그 달 지출·순익에 자동 반영</b>돼요.</div>
+    <div style="text-align:right"><button class="primary" onclick="addOpsExpense()">＋ 청구 올리기</button></div>
+    <div id="opsExpList" style="margin-top:12px"></div>
+  </div>
+
   </div><!-- /결산 -->
 
   <!-- 🧹 정기청소 (운영팀 — 완료 체크/관리용. 계약은 d.regular 공용, 완료는 c.done[ym]) -->
@@ -2184,7 +2199,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-17";
+  window.AIHQ_DATA.calSync = "2026-12-17b";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3349,6 +3364,69 @@ function rejectPayReq(i){ const d=getData(); const p=(d.payReqs||[])[i]; if(!p) 
   p.status='반려'; p.rejectReason=(r||'').trim(); p.rejectDate=realToday(); setData(d); render();
 }
 function delPayReq(i){ const d=getData(); if(!confirm('이 결제 요청을 삭제할까요?')) return; d.payReqs.splice(i,1); setData(d); render(); }
+/* ── 개인경비 청구 (운영팀 선지출 → 같은 결제요청 파이프라인 → 완료 시 지출·순익 자동반영) ── */
+function addOpsExpense(){
+  var item=(document.getElementById('oe_item').value||'').trim();
+  var amount=num('oe_amount');
+  if(!item){ toast('사유·내용을 입력하세요.'); var e=document.getElementById('oe_item'); if(e) e.focus(); return; }
+  if(amount<=0){ toast('금액을 입력하세요.'); var a=document.getElementById('oe_amount'); if(a) a.focus(); return; }
+  var cat=document.getElementById('oe_cat').value;
+  var site=(document.getElementById('oe_site').value||'').trim();
+  var date=document.getElementById('oe_date').value||realToday();
+  var me=(typeof _whoName==='function'?_whoName():'담당자');
+  var d=getData(); d.payReqs=d.payReqs||[];
+  d.payReqs.push({id:'oe'+Date.now()+Math.random().toString(36).slice(2,5), date:date, item:item, amount:amount, vendor:'',
+    memo:[cat, site?('현장:'+site):''].filter(Boolean).join(' · '),
+    status:'요청', reqDate:realToday(), doneDate:'', kind:'개인경비', requester:me});
+  setData(d); render();
+  ['oe_item','oe_amount','oe_site'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  toast('개인경비 청구를 올렸어요 ✅ 재무팀이 확인하면 돌려드려요.');
+}
+var _odDelArm='';   // 두 번 눌러 지우기(네이티브 confirm 금지 — 기기별 무반응)
+function opsExpenseDelArm(id){
+  var p=(getData().payReqs||[]).find(function(x){return x.id===id;}); if(!p) return;
+  if(p.status==='완료'){ toast('지급완료된 건은 지울 수 없어요. 재무팀에 말씀하세요.'); return; }
+  _odDelArm=id; renderOpsExpense();
+}
+function opsExpenseDelCancel(){ _odDelArm=''; renderOpsExpense(); }
+function opsExpenseDel(id){
+  var d=getData(); var p=(d.payReqs||[]).find(function(x){return x.id===id;});
+  if(!p || p.status==='완료'){ _odDelArm=''; if(p) toast('지급완료된 건은 지울 수 없어요. 재무팀에 말씀하세요.'); renderOpsExpense(); return; }
+  _odDelArm='';
+  d.payReqs=(d.payReqs||[]).filter(function(x){return x.id!==id;}); setData(d); render();
+  toast('청구를 지웠어요.');
+}
+function renderOpsExpense(){
+  var host=document.getElementById('opsExpList'); if(!host) return;
+  var de=document.getElementById('oe_date'); if(de && !de.value) de.value=realToday();
+  var d=getData(); var me=(typeof _whoName==='function'?_whoName():'담당자'); var boss=(CURRENT_ROLE==='대표');
+  var esc=function(t){return String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
+  var md=function(ds){return ds?((+ds.slice(5,7))+'/'+(+ds.slice(8,10))):'';};
+  var list=(d.payReqs||[]).filter(function(p){ return p.kind==='개인경비' && (boss || p.requester===me); });
+  list.sort(function(a,b){ var sa=a.status==='요청'?0:1, sb=b.status==='요청'?0:1; if(sa!==sb) return sa-sb; return (b.reqDate||b.date||'').localeCompare(a.reqDate||a.date||''); });
+  if(!list.length){ host.innerHTML='<div style="color:var(--muted);font-size:13px;padding:10px 2px">아직 올린 개인경비 청구가 없어요.</div>'; return; }
+  var pend=list.filter(function(p){return p.status==='요청';}).reduce(function(s,p){return s+(+p.amount||0);},0);
+  host.innerHTML=(pend>0?'<div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">확인중(받을 돈) 합계 <b style="color:var(--warn)">'+KRW(pend)+'</b></div>':'')
+    +list.map(function(p){
+    var tag = p.status==='완료' ? '<span style="color:var(--good);font-weight:700;font-size:12px;white-space:nowrap">✅ 지급완료 '+md(p.doneDate)+'</span>'
+      : (p.status==='반려' ? '<span style="color:var(--warn);font-weight:700;font-size:12px" title="'+(p.rejectReason?esc(p.rejectReason):'')+'">🚫 반려'+(p.rejectReason?' · '+esc(p.rejectReason):'')+'</span>'
+      : '<span style="color:var(--warn);font-weight:700;font-size:12px;white-space:nowrap">⏳ 확인중</span>');
+    var canDel=(p.status!=='완료');
+    var delUI = !canDel ? ''
+      : (p.id===_odDelArm
+          ? '<span style="font-size:11.5px;color:var(--warn);font-weight:700">지울까요?</span>'
+            +'<button class="del" onclick="opsExpenseDel(\''+p.id+'\')" title="지움" style="color:var(--warn);font-weight:700">✓</button>'
+            +'<button class="del" onclick="opsExpenseDelCancel()" title="취소">↩</button>'
+          : '<button class="del" onclick="opsExpenseDelArm(\''+p.id+'\')" title="삭제">✕</button>');
+    return '<div class="pay-line">'
+      +'<span class="who"><b>'+esc(p.item)+'</b> <b style="color:var(--warn)">'+KRW(p.amount)+'</b>'
+        +(boss&&p.requester?' <span style="font-size:11px;font-weight:700;color:var(--daman)">('+esc(p.requester)+')</span>':'')
+        +(p.memo?' <span style="color:var(--muted);font-size:12px">· '+esc(p.memo)+'</span>':'')
+        +(p.date?' <span style="color:var(--muted);font-size:12px">· 📅 '+md(p.date)+'</span>':'')
+      +'</span>'
+      +'<span style="display:flex;gap:6px;align-items:center">'+tag+delUI+'</span></div>';
+  }).join('');
+}
 function renderPayReqs(){
   const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const md=ds=>ds?`${+ds.slice(5,7)}/${+ds.slice(8,10)}`:'';
@@ -3356,12 +3434,14 @@ function renderPayReqs(){
   const list=(d.payReqs||[]).map((p,i)=>({p,i}));
   const pending=list.filter(x=>x.p.status==='요청'), done=list.filter(x=>x.p.status==='완료'), rejected=list.filter(x=>x.p.status==='반려');
   const sorted=pending.concat(done, rejected);   // 요청중 → 완료 → 반려
+  const mgSorted=sorted.filter(x=>x.p.kind!=='개인경비');   // 개인경비 청구(운영팀)는 경영관리팀 '보낸 요청'에서 제외
+  const mgPendN=mgSorted.filter(x=>x.p.status==='요청').length, mgDoneN=mgSorted.filter(x=>x.p.status==='완료').length, mgRejN=mgSorted.filter(x=>x.p.status==='반려').length;
   const pendTotal=pending.reduce((a,x)=>a+(+x.p.amount||0),0);
   const meta=p=>[p.vendor?esc(p.vendor):'', p.memo?esc(p.memo):''].filter(Boolean).join(' · ');
   // 경영관리팀 쪽 (보낸 요청 + 상태)
   const mgEl=document.getElementById('payReqListMg');
   if(mgEl){
-    mgEl.innerHTML = sorted.length ? sorted.map(({p,i})=>{
+    mgEl.innerHTML = mgSorted.length ? mgSorted.map(({p,i})=>{
       const tag = p.status==='완료'
         ? `<span style="color:var(--good);font-weight:700;font-size:12px;white-space:nowrap">✅ 결제완료 ${md(p.doneDate)}</span>`
         : (p.status==='반려'
@@ -3386,14 +3466,15 @@ function renderPayReqs(){
       const mt=meta(p);
       const dim=(p.status==='완료'||p.status==='반려')?'opacity:.6':'';
       const pre=p.status==='완료'?'✅ ':(p.status==='반려'?'🚫 ':'');
+      const kindTag=p.kind==='개인경비'?`<span style="font-size:11px;font-weight:700;color:var(--daman);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px">👤 ${esc(p.requester||'')} 개인경비</span>`:'';
       return `<div class="pay-line" style="${dim}">
-        <span class="who">${pre}<b>${esc(p.item)}</b> <b style="color:var(--warn)">${KRW(p.amount)}</b>
+        <span class="who">${pre}${kindTag}<b>${esc(p.item)}</b> <b style="color:var(--warn)">${KRW(p.amount)}</b>
           <span style="color:var(--muted);font-size:12px">${mt?('· '+mt+' '):''}· 요청 ${md(p.reqDate)}${(p.status==='반려'&&p.rejectReason)?' · 반려: '+esc(p.rejectReason):''}</span></span>
         <span style="display:flex;gap:6px;align-items:center">${btn}</span></div>`;
     }).join('') : `<div style="color:var(--muted);font-size:13px">들어온 결제 요청이 없습니다.</div>`;
   }
   const mgSum=document.getElementById('payReqMgSummary');
-  if(mgSum) mgSum.textContent = list.length ? `요청중 ${pending.length}건 · 완료 ${done.length}건${rejected.length?' · 반려 '+rejected.length+'건':''}` : '';
+  if(mgSum) mgSum.textContent = mgSorted.length ? `요청중 ${mgPendN}건 · 완료 ${mgDoneN}건${mgRejN?' · 반려 '+mgRejN+'건':''}` : '';
   const finSum=document.getElementById('payReqFinSummary');
   if(finSum) finSum.textContent = pending.length ? `처리 대기 ${pending.length}건 · ${KRW(pendTotal)}` : (list.length?'모두 처리 완료 ✅':'');
 }
@@ -3614,6 +3695,7 @@ function render(){
   if(typeof renderOpsDaily==='function') renderOpsDaily();
   renderPurchases();
   renderPayReqs();
+  if(typeof renderOpsExpense==='function') renderOpsExpense();
   renderCars();
   if(typeof renderSchools==='function') renderSchools();
 
