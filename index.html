@@ -1713,6 +1713,11 @@
       <div class="board" id="brd_biz"></div>
     </div>
     <div class="card" style="margin-top:22px">
+      <h2>📅 월간 지원사업 리포트 <span id="grantReportsCount" style="font-weight:500;color:var(--muted);font-size:12px">매달 1일 자동 정리 · 🔴 는 아직 안 보신 리포트</span></h2>
+      <div id="grantReports"></div>
+    </div>
+
+    <div class="card" style="margin-top:22px">
       <h2>📅 지원사업 모집 캘린더 <span style="font-weight:500;color:var(--muted);font-size:12px">🟢 모집시작 · 🟡 접수중 · ⏰ 마감</span></h2>
       <div id="grantCal"></div>
     </div>
@@ -2505,6 +2510,8 @@ function _seed(data){    // 메시지·지원사업 시드/마이그레이션 (�
     {name:'소상공인 경영·마케팅 컨설팅', agency:'소상공인시장진흥공단', category:'컨설팅', amount:0, deadline:'상시', status:'신청가능', eligibility:'소상공인', note:'전문가 컨설팅 자부담 일부. 마케팅팀 연계'},
     {name:'뿌리기업 확인·지원', agency:'국가뿌리산업진흥센터', category:'기업인증', amount:0, deadline:'상시', status:'조사중', eligibility:'표면처리 등 뿌리기술 영위 기업', note:'콘크리트 폴리싱=표면처리 해당 여부 확인 → 해당 시 우대'}
   ];
+  // 📅 월간 지원사업 리포트에서 '읽음' 처리한 달(ym) 목록 — 필드 추가만(기존 데이터 영향 없음)
+  if(!Array.isArray(data.grantReportsRead)) data.grantReportsRead=[];
   if(!Array.isArray(data.sales)) data.sales=[
     {area:'초전동', name:'○○신축아파트', biz:'청소', point:'곧 입주 예정(추정)', contact:'관리사무소', status:'후보', next:'입주시기 확인'},
     {area:'상대동', name:'△△카페', biz:'폴리싱', point:'바닥 노후', contact:'방문/전화', status:'후보', next:'견적 제안'}
@@ -4266,7 +4273,7 @@ function render(){
     setBadge('opsMsgBadge', _bo('ops'));
     setBadge('mktMsgBadge', _bo('mkt'));
     setBadge('hrMsgBadge', _bo('hr'));
-    setBadge('bizMsgBadge', _bo('biz'));
+    setBadge('bizMsgBadge', _bo('biz') + grantReportUnread());   // 업무정리·대화 + 안 읽은 월간 지원사업 리포트
     // ── 상위(팀) 탭 배지 = 팀 할 일 + 업무정리 미완료까지 합산 ──
     const _finTasks=allUnpaid+fxDueToday.length+ordReqN+payReqN+unbilledN;
     const _opsTasks=unsettledN+ordSentN+carDueN+ordCancelN;
@@ -4346,6 +4353,8 @@ function render(){
         </div>`; }).join('') : '<div style="color:var(--muted);font-size:13px;padding:8px 0">상시 모집·일정 미정 항목이 없습니다.</div>';
       const gac=document.getElementById('grantAlwaysCount'); if(gac) gac.textContent=`· ${always.length}건`;
     }
+    // 📅 월간 지원사업 리포트(예약 작업이 올린 파일) — 읽음 표시 동기화
+    try{ renderGrantReports(); }catch(e){}
   }
 
   // 💸 지출 분석 (재무팀)
@@ -5951,7 +5960,8 @@ function refreshBoards(){   // 📋 보드 조작 전용 경량 렌더: 전체 r
   var _bo=function(t){ var a=(d.boards&&d.boards[t])||[]; return a.filter(function(c){return c.status!=='done';}).length + _chatU(t); };
   setBadge('msgBadge',_bo('mng')); setBadge('dashMsgBadge',_bo('mng'));
   setBadge('finMsgBadge',_bo('fin')); setBadge('opsMsgBadge',_bo('ops'));
-  setBadge('mktMsgBadge',_bo('mkt')); setBadge('hrMsgBadge',_bo('hr')); setBadge('bizMsgBadge',_bo('biz'));
+  setBadge('mktMsgBadge',_bo('mkt')); setBadge('hrMsgBadge',_bo('hr'));
+  setBadge('bizMsgBadge',_bo('biz')+grantReportUnread());   // + 안 읽은 월간 지원사업 리포트
   setBadge('finBadge',(_boardTaskCache.fin||0)+_bo('fin'));
   setBadge('opsBadge',(_boardTaskCache.ops||0)+_bo('ops'));
   setBadge('hrBadge',(_boardTaskCache.hr||0)+_bo('hr'));
@@ -6071,6 +6081,109 @@ function addGrant(){
 }
 function setGrantStatus(i,v){ const d=getData(); const x=(d.grants||[])[i]; if(!x) return; x.status=v; setData(d); render(); }
 function delGrant(i){ if(!confirm('이 지원사업을 목록에서 삭제할까요?')) return; const d=getData(); (d.grants||[]).splice(i,1); setData(d); render(); }
+
+/* ── 📅 월간 지원사업 리포트 ──────────────────────────────────────────
+   예약 작업(매달 1일)이 data/jiwon-reports.json 을 갱신해 커밋·푸시한다.
+   형식: {updated:'YYYY-MM-DD', reports:[{ym,date,title,summary,urgentCount,file,items:[{name,agency,status,deadline,amount,urgent,prepay,note,url}]}]}
+   ※ 이 형식은 예약 작업과의 약속이다. 바꾸지 말 것.                   */
+var GRANT_REPORTS=null;        // null=아직 불러오는 중 / []=없음
+var GRANT_REPORT_STATC={'신청중':'#16a34a','예정':'#64748b','마감':'#e11d48'};
+
+function _grantReadMap(){
+  var m={};
+  try{ (getData().grantReportsRead||[]).forEach(function(y){ m[y]=true; }); }catch(e){}
+  return m;
+}
+function grantReportUnread(){   // 안 읽은 리포트 수 (탭 배지에 합산)
+  if(!GRANT_REPORTS || !GRANT_REPORTS.length) return 0;
+  var read=_grantReadMap(), n=0;
+  GRANT_REPORTS.forEach(function(r){ if(r && r.ym && !read[r.ym]) n++; });
+  return n;
+}
+function loadGrantReports(){
+  var fin=function(list){ GRANT_REPORTS=list; try{ renderGrantReports(); }catch(e){} try{ refreshBoards(); }catch(e){} };
+  try{
+    fetch('data/jiwon-reports.json?_v='+Date.now(), {cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(j){ fin((j && Array.isArray(j.reports)) ? j.reports : []); })
+      .catch(function(e){ console.error('월간 지원사업 리포트 불러오기 실패', e); fin([]); });
+  }catch(e){ console.error('월간 지원사업 리포트 불러오기 실패', e); fin([]); }
+}
+function markGrantReportRead(ym){
+  var d=getData();
+  if(!Array.isArray(d.grantReportsRead)) d.grantReportsRead=[];
+  if(d.grantReportsRead.indexOf(ym)<0) d.grantReportsRead.push(ym);
+  setData(d); renderGrantReports(); refreshBoards();
+  toast('읽음으로 표시했어요.');
+}
+function unmarkGrantReportRead(ym){   // 되돌리기 (이 대시보드의 기본 규칙)
+  var d=getData();
+  d.grantReportsRead=(d.grantReportsRead||[]).filter(function(y){ return y!==ym; });
+  setData(d); renderGrantReports(); refreshBoards();
+  toast('다시 안 읽음으로 되돌렸어요.');
+}
+function _grantReportItem(it){
+  if(!it) return '';
+  var c=GRANT_REPORT_STATC[it.status]||'#64748b';
+  var h='<div style="padding:9px 0;border-top:1px solid var(--line)">'
+      + '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">'
+      + '<span class="pill" style="background:'+c+'22;color:'+c+';font-weight:700">'+escHtml(it.status||'-')+'</span>'
+      + '<b style="font-size:13px">'+escHtml(it.name||'-')+'</b>'
+      + (it.agency?'<span style="color:var(--muted);font-size:11.5px">'+escHtml(it.agency)+'</span>':'')
+      + (it.urgent?'<span class="pill p-late" style="font-weight:700">⏰ 서둘러야</span>':'')
+      + (it.prepay?'<span class="pill" style="background:rgba(245,158,11,.18);color:#b45309;font-weight:700" title="내 돈으로 먼저 쓰고 나중에 보조금을 받는 방식입니다">💸 선지출</span>':'')
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;font-size:11.5px;color:var(--muted)">'
+      + (it.deadline?'<span>📅 마감 '+escHtml(it.deadline)+'</span>':'')
+      + (it.amount?'<span style="color:var(--good);font-weight:600">💰 '+escHtml(it.amount)+'</span>':'')
+      + (it.url?'<a href="'+escHtml(it.url)+'" target="_blank" rel="noopener noreferrer">공고 보기 ↗</a>':'')
+      + '</div>'
+      + (it.note?'<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">'+escHtml(it.note)+'</div>':'')
+      + '</div>';
+  return h;
+}
+function renderGrantReports(){
+  var mount=document.getElementById('grantReports'); if(!mount) return;
+  var cnt=document.getElementById('grantReportsCount');
+  if(GRANT_REPORTS===null){
+    mount.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">리포트를 불러오는 중입니다…</div>';
+    return;
+  }
+  if(!GRANT_REPORTS.length){
+    mount.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">아직 리포트가 없습니다. 첫 리포트는 2027년 1월 1일에 올라옵니다.</div>';
+    if(cnt) cnt.textContent='매달 1일 자동 정리 · 🔴 는 아직 안 보신 리포트';
+    return;
+  }
+  var read=_grantReadMap();
+  var list=GRANT_REPORTS.slice().sort(function(a,b){ return String((b&&b.ym)||'')<String((a&&a.ym)||'')?-1:1; });  // 최신 달이 맨 위
+  mount.innerHTML=list.map(function(r){
+    if(!r || !r.ym) return '';
+    var isRead=!!read[r.ym];
+    var items=Array.isArray(r.items)?r.items:[];
+    var urg=+r.urgentCount||0;
+    return '<div style="border:1px solid '+(isRead?'var(--line)':'rgba(217,45,32,.45)')+';border-radius:12px;padding:13px 14px;margin-bottom:12px">'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+      +   (isRead?'':'<span style="font-size:13px">🔴</span>')
+      +   '<b style="font-size:14px">'+escHtml(r.title||(r.ym+' 지원사업 리포트'))+'</b>'
+      +   '<span style="color:var(--muted);font-size:11.5px">'+escHtml(r.date||r.ym)+'</span>'
+      +   (urg>0?'<span class="pill p-late" style="font-weight:700">⏰ 급한 건 '+urg+'</span>':'')
+      + '</div>'
+      + (r.summary?'<div style="font-size:13px;margin-top:7px;line-height:1.6">'+escHtml(r.summary)+'</div>':'')
+      + (items.length?'<div style="margin-top:9px">'+items.map(_grantReportItem).join('')+'</div>'
+                     :'<div style="margin-top:9px;color:var(--muted);font-size:12px">이번 달은 정리된 사업이 없습니다.</div>')
+      + (r.file?'<div style="margin-top:10px;color:var(--muted);font-size:11px">📄 '+escHtml(r.file)+' — 자세한 내용은 <b>기업지원사업팀 폴더</b>의 이 파일을 열어보시면 됩니다.</div>':'')
+      + '<div style="margin-top:11px;text-align:right">'
+      +   (isRead
+            ? '<button onclick="unmarkGrantReportRead(\''+escHtml(r.ym)+'\')">↩ 안읽음으로 되돌리기</button>'
+            : '<button class="primary" onclick="markGrantReportRead(\''+escHtml(r.ym)+'\')">✓ 읽음</button>')
+      + '</div>'
+      + '</div>';
+  }).join('');
+  if(cnt){
+    var u=grantReportUnread();
+    cnt.textContent='전체 '+list.length+'건'+(u>0?' · 안 읽음 '+u+'건':' · 모두 확인하셨습니다');
+  }
+}
 
 /* ── 영업팀 ── */
 const SALE_STATUS=['후보','연락','견적','계약','보류'];
@@ -7721,6 +7834,7 @@ function saveData(){
 function resetData(){ localStorage.removeItem("aihq_data"); render(); alert("가져온 원본 데이터로 되돌렸습니다."); }
 
 render();
+loadGrantReports();     // 📅 월간 지원사업 리포트 불러오기(실패해도 화면은 정상 동작)
 showPage('대시보드');   // 기본 페이지
 showSub('메모업무');    // 대시보드 기본 하위탭 = 나의 메모·업무
 showSub('운영업무');    // 운영팀 기본 하위탭 = 📋 업무정리(맨 앞 탭) — 인사팀과 동일하게 첫 탭이 열림
