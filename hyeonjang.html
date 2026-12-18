@@ -310,7 +310,8 @@ function publish(job){
   extras:(c.extras||[]).slice(0,6),
   coupon:c.coupon||'',
   /* 쿠폰 기한 — 작업일부터 며칠. 지나면 고객 화면에서 띠가 사라집니다 */
-  couponUntil:(c.coupon&&job.date)?plusDays(job.date,(c.couponDays===0?0:(+c.couponDays||7))):'',
+  /* 0이면 기한 없음 — couponUntil을 비워 계속 보이게 합니다 */
+  couponUntil:(c.coupon&&job.date&&c.couponDays!==0)?plusDays(job.date,(+c.couponDays||7)):'',
   items:(job.photos||[]).map(function(p){
    return {id:p.id,stage:p.stage,part:p.part,cond:p.cond,text:p.text,at:p.at};
   }),
@@ -1481,7 +1482,10 @@ function couponHTML(d){
  if(!t)return '';
  var until=(d&&d.couponUntil)||'';
  if(until&&today()>until)return '';
- return '<div class="coupon">'+esc(t.split('{날짜}').join(kshort(until)))+'</div>';
+ /* 기한이 없으면 「{날짜}까지」를 통째로 빼서 "까지 10%"처럼 남지 않게 합니다 */
+ t=until?t.split('{날짜}').join(kshort(until)):t.replace(/\{날짜\}\s*까지\s*/g,'').split('{날짜}').join('').trim();
+ if(!t)return '';
+ return '<div class="coupon">'+esc(t)+'</div>';
 }
 
 /* ---------------------------------------------------------
