@@ -2205,7 +2205,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-17c";
+  window.AIHQ_DATA.calSync = "2026-12-18";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -7723,7 +7723,7 @@ function resetData(){ localStorage.removeItem("aihq_data"); render(); alert("가
 render();
 showPage('대시보드');   // 기본 페이지
 showSub('메모업무');    // 대시보드 기본 하위탭 = 나의 메모·업무
-showSub('운영달력');    // 운영팀 기본 하위탭 = 일정 달력
+showSub('운영업무');    // 운영팀 기본 하위탭 = 📋 업무정리(맨 앞 탭) — 인사팀과 동일하게 첫 탭이 열림
 showSub('분석조회');    // 분석팀 기본 하위탭 = 결산 조회
 showSub('재무달력');    // 재무팀 기본 하위탭 = 일정 달력
 showSub('기업달력');    // 기업지원사업팀 기본 하위탭 = 모집 캘린더
