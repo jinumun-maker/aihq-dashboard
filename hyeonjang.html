@@ -125,6 +125,14 @@ function pad(n){return (n<10?'0':'')+n}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function today(){return ymd(new Date())}
 function kdate(s){if(!s)return '';var p=String(s).split('-');return p[0]+'년 '+(+p[1])+'월 '+(+p[2])+'일'}
+function kshort(s){if(!s)return '';var p=String(s).split('-');return (+p[1])+'월 '+(+p[2])+'일'}
+function plusDays(s,n){
+ if(!s)return '';
+ var d=new Date(String(s)+'T00:00:00');
+ if(isNaN(d))return '';
+ d.setDate(d.getDate()+(+n||0));
+ return ymd(d);
+}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function $(id){return document.getElementById(id)}
 function sortBy(k){return function(a,b){return a[k]<b[k]?1:(a[k]>b[k]?-1:0)}}
@@ -301,6 +309,8 @@ function publish(job){
   cover:job.cover||'',
   extras:(c.extras||[]).slice(0,6),
   coupon:c.coupon||'',
+  /* 쿠폰 기한 — 작업일부터 며칠. 지나면 고객 화면에서 띠가 사라집니다 */
+  couponUntil:(c.coupon&&job.date)?plusDays(job.date,(c.couponDays===0?0:(+c.couponDays||7))):'',
   items:(job.photos||[]).map(function(p){
    return {id:p.id,stage:p.stage,part:p.part,cond:p.cond,text:p.text,at:p.at};
   }),
@@ -515,15 +525,16 @@ var API={
   if(j.status==='예정')j.status='진행';
   return snapOut(u);
  },
- apiEditPhoto:function(t,id,pid,part,cond,text){
+ apiEditPhoto:function(t,id,pid,part,cond,text,stage){
   var u=meOf(t);
   var j=DB.jobs.filter(function(x){return x.id===id})[0];
   if(!j)err('현장을 찾을 수 없어요.');
   if(!ownJob(u,j))err('담당 현장이 아니에요.');
   j.photos=(j.photos||[]).map(function(p){
    if(p.id!==pid)return p;
-   var np=Object.assign({},p,{part:part,cond:cond});
-   np.text=(text!=null&&String(text).trim())?String(text).slice(0,160):sentence(p.stage,part,cond,j.kind);
+   var st=(stage==='before'||stage==='during'||stage==='after')?stage:p.stage;
+   var np=Object.assign({},p,{part:part,cond:cond,stage:st});
+   np.text=(text!=null&&String(text).trim())?String(text).slice(0,160):sentence(st,part,cond,j.kind);
    return np;
   });
   return snapOut(u);
@@ -683,7 +694,10 @@ function viewList(){
    }).join('')+'</div></div>';
  }
 
+ h+='<div id="calBox"></div>';
+
  $('body').innerHTML=h;
+ calAuto();
  [].forEach.call(document.querySelectorAll('[data-bk]'),function(b){
   b.onclick=function(ev){
    ev.stopPropagation();
@@ -731,6 +745,61 @@ function guessKind(work,co){
  if(/줄눈/.test(w))return '줄눈';
  return '입주청소';
 }
+/* ---------------------------------------------------------
+   리미트 웹 캘린더를 목록에 자동으로 띄운다.
+   현장을 미리 만들어두지 않는다 — 누르는 순간 만들어진다.
+   그래서 일정이 바뀌어도 쓰레기가 쌓이지 않는다.
+   --------------------------------------------------------- */
+var CALCACHE=null, CALAT=0;
+function calFetch(){
+ if(!CLOUD||!fbDB)return Promise.resolve([]);
+ if(CALCACHE&&(Date.now()-CALAT)<60000)return Promise.resolve(CALCACHE);
+ return fbDB.collection('app').doc('state').get().then(function(s){
+  var root=s.exists?(s.data()||{}):{};
+  CALCACHE=root.schedule||(root.d&&root.d.schedule)||[];
+  CALAT=Date.now();
+  return CALCACHE;
+ }).catch(function(){return []});
+}
+function calAuto(){
+ var box=$('calBox');
+ if(!box)return;
+ calFetch().then(function(sch){
+  var from=today(), to=plusDays(from,7);
+  var L=(sch||[]).filter(function(x){
+   if(!x||!x.date||x.date<from||x.date>to)return false;
+   if(String(x.status||'')==='취소')return false;
+   /* 이미 만든 현장은 빼기 */
+   return !(S.jobs||[]).some(function(j){return j.date===x.date&&j.cust===(x.site||'')});
+  }).sort(function(a,b){return a.date<b.date?-1:1}).slice(0,15);
+  if(!L.length){box.innerHTML='';return}
+  box.innerHTML='<div class="card" style="border-color:var(--main)">'+
+   '<h2 style="color:var(--main)">리미트 웹 일정 '+L.length+'건</h2>'+
+   '<p class="tiny" style="margin-bottom:11px">오늘부터 7일. <b>누르면 현장이 만들어지면서 바로 열립니다.</b> 따로 적을 필요 없습니다.</p>'+
+   '<div class="lst">'+L.map(function(x,i){
+    var tel=normTel(x.contact);
+    return '<div class="item" data-ca="'+i+'" style="cursor:pointer"><div class="row sp" style="align-items:flex-start">'+
+     '<div style="min-width:0"><b>'+esc(x.site||'(현장명 없음)')+'</b> '+
+      '<span class="pill p-go">'+(x.co==='daman'?'다만산업':'리미트')+'</span>'+
+      (tel.length>=10?'':' <span class="pill p-plan">연락처 없음</span>')+
+      '<div class="tiny" style="margin-top:3px">'+esc(kshort(x.date))+' · '+esc(x.work||'작업 내용 없음')+(x.crew?' · '+esc(x.crew):'')+'</div></div>'+
+     '<span class="tiny" style="flex:none">›</span></div></div>';
+   }).join('')+'</div></div>';
+  [].forEach.call(box.querySelectorAll('[data-ca]'),function(b){
+   b.onclick=function(){
+    var x=L[+b.dataset.ca],tel=normTel(x.contact);
+    send('apiSaveJob',[S.token,{
+     cust:x.site||'현장',tel:tel,custNo:tel,addr:'',
+     kind:guessKind(x.work,x.co),date:x.date,memo:x.work||''
+    }],'현장을 만들었어요.').then(function(){
+     var made=(S.jobs||[]).filter(function(j){return j.date===x.date&&j.cust===(x.site||'현장')})[0];
+     if(made){openJob=made.id;render()}
+    });
+   };
+  });
+ });
+}
+
 function calPull(){
  if(!CLOUD||!fbDB){toast('인터넷이 연결돼야 캘린더를 불러올 수 있어요.');return}
  var m=modal('<h2>캘린더에서 불러오기</h2>'+
@@ -1102,31 +1171,41 @@ function editPhoto(job,pid){
  var p=(job.photos||[]).filter(function(x){return x.id===pid})[0];
  if(!p)return;
  var set=setOf(job.kind);
- var part=p.part||'',cond=p.cond||'';
+ var part=p.part||'',cond=p.cond||'',stg=p.stage||'before';
  var m=modal('<h2>설명 고치기</h2>'+
+  '<div class="field"><label>단계 — 잘못 올렸으면 여기서 옮깁니다</label><div class="stagepick" id="e_stage">'+
+   ['before','during','after'].map(function(x){return '<button data-v="'+x+'"'+(x===stg?' class="on"':'')+'>'+STAGE[x]+'</button>'}).join('')+'</div></div>'+
   '<div class="field"><label>어디</label><div class="tags" id="e_part">'+
    PARTS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(x===part?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
   '<div class="field"><label>상태</label><div class="tags" id="e_cond">'+
    CONDS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(x===cond?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
   '<div class="field"><label>설명 (비우면 자동으로 다시 씁니다)</label><textarea id="e_txt" rows="3">'+esc(p.text||'')+'</textarea></div>'+
   '<div class="row sp"><button class="btn ghost sm" data-n>취소</button><button class="btn sm" data-y>저장</button></div>');
+ function redraw(){m.querySelector('#e_txt').value=sentence(stg,part,cond,job.kind)}
  function pick(box,setv){
   [].forEach.call(m.querySelectorAll(box+' button'),function(b){
    b.onclick=function(){
     var on=b.classList.contains('on');
     [].forEach.call(m.querySelectorAll(box+' button'),function(x){x.classList.remove('on')});
     if(!on){b.classList.add('on');setv(b.dataset.v)}else setv('');
-    m.querySelector('#e_txt').value=sentence(p.stage,box==='#e_part'?(on?'':b.dataset.v):part,box==='#e_cond'?(on?'':b.dataset.v):cond,job.kind);
+    redraw();
    };
   });
  }
+ /* 단계는 항상 하나 — 끌 수 없습니다 */
+ [].forEach.call(m.querySelectorAll('#e_stage button'),function(b){
+  b.onclick=function(){
+   [].forEach.call(m.querySelectorAll('#e_stage button'),function(x){x.classList.remove('on')});
+   b.classList.add('on');stg=b.dataset.v;redraw();
+  };
+ });
  pick('#e_part',function(v){part=v});
  pick('#e_cond',function(v){cond=v});
  m.querySelector('[data-n]').onclick=function(){m.remove()};
  m.querySelector('[data-y]').onclick=function(){
   var t=m.querySelector('#e_txt').value;
   m.remove();
-  send('apiEditPhoto',[S.token,job.id,pid,part,cond,t],'고쳤어요.').then(function(){pushPub(job.id)});
+  send('apiEditPhoto',[S.token,job.id,pid,part,cond,t,stg],'고쳤어요.').then(function(){pushPub(job.id)});
  };
 }
 
@@ -1156,7 +1235,9 @@ function viewSetup(){
   '<p class="muted" style="margin-bottom:10px">집이 막 깨끗해진 걸 보는 순간이 가장 잘 팔립니다. 한 줄에 하나씩, <b>이름 | 설명</b> 형태로 적어주세요.</p>'+
   '<div class="field"><textarea id="x_list" rows="6" placeholder="매트리스 청소 | 침실 2개 기준 1시간\n에어컨 청소 | 벽걸이·스탠드 분해 세척\n줄눈 시공 | 화장실 곰팡이 재발 방지\n상판 코팅 | 주방 인조대리석 광택">'+
    esc((c.extras||[]).map(function(x){return (x.name||'')+(x.desc?' | '+x.desc:'')}).join('\n'))+'</textarea></div>'+
-  '<div class="field"><label>쿠폰·혜택 문구 (비우면 안 보입니다)</label><input id="x_cp" value="'+esc(c.coupon||'')+'" placeholder="예) 오늘 작업하신 고객님은 10% 할인해 드립니다"></div>'+
+  '<div class="field"><label>쿠폰·혜택 문구 (비우면 안 보입니다)</label><input id="x_cp" value="'+esc(c.coupon||'')+'" placeholder="예) {날짜}까지 신청하시면 견적 금액에서 10% 할인해 드립니다"></div>'+
+  '<div class="field"><label>쿠폰 기한 — 작업일부터 며칠</label><input id="x_cd" inputmode="numeric" value="'+(c.couponDays===0?0:(+c.couponDays||7))+'"></div>'+
+  '<p class="tiny" style="margin:-4px 0 11px">문구에 <b>{날짜}</b>를 넣으면 현장마다 마감일로 바뀝니다. 기한이 지나면 그 띠는 고객 화면에서 사라집니다. <b>0</b>을 넣으면 기한 없이 계속 보입니다.</p>'+
   '<button class="btn sm" id="x_go">저장</button></div>';
  h+='<div class="card"><h2>구글 드라이브 보관</h2>'+
   '<p class="muted" style="margin-bottom:10px">방역 앱에 쓰고 계신 Apps Script 주소를 그대로 넣으면, 올린 사진이 <b>고객명_날짜</b> 폴더로 드라이브에 저장됩니다. 드라이브 데스크톱 앱을 깔면 컴퓨터에도 같은 폴더가 생깁니다.</p>'+
@@ -1189,7 +1270,8 @@ function viewSetup(){
    var p=line.split('|');
    return {name:String(p[0]||'').trim().slice(0,24),desc:String(p[1]||'').trim().slice(0,40)};
   }).filter(function(x){return x.name}).slice(0,6);
-  send('apiSaveCompany',[S.token,{extras:list,coupon:$('x_cp').value.trim().slice(0,80)}],
+  send('apiSaveCompany',[S.token,{extras:list,coupon:$('x_cp').value.trim().slice(0,80),
+   couponDays:Math.max(0,Math.min(365,+String($('x_cd').value).replace(/[^0-9]/g,'')||0))}],
    list.length+'개 저장했어요.').then(function(){
     /* 이미 공개된 현장에도 바로 반영 */
     (DB.jobs||[]).filter(function(j){return j.pubOn}).forEach(function(j){publish(j)});
@@ -1299,7 +1381,7 @@ function renderPublic(tk){
    '<div class="extras">'+ex.map(function(x){
     return '<div class="ex"><b>'+esc(x.name||'')+'</b>'+(x.desc?'<span>'+esc(x.desc)+'</span>':'')+'</div>';
    }).join('')+'</div>'+
-   (d.coupon?'<div class="coupon">'+esc(d.coupon)+'</div>':'')+
+   couponHTML(d)+
    (c.tel?'<div class="row" style="margin-top:11px"><a class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center" href="tel:'+esc(c.tel)+'">문의 전화</a></div>':'')+
    '</div>';
 
@@ -1391,6 +1473,15 @@ function renderPublic(tk){
   $('app').innerHTML='<div class="card" style="margin-top:30px"><h2>열 수 없어요</h2>'+
    '<p class="muted">잠시 뒤 다시 시도해 주세요.</p></div>';
  });
+}
+
+/* 쿠폰 띠 — 기한이 지나면 아예 안 보입니다 */
+function couponHTML(d){
+ var t=String((d&&d.coupon)||'').trim();
+ if(!t)return '';
+ var until=(d&&d.couponUntil)||'';
+ if(until&&today()>until)return '';
+ return '<div class="coupon">'+esc(t.split('{날짜}').join(kshort(until)))+'</div>';
 }
 
 /* ---------------------------------------------------------
