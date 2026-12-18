@@ -1792,7 +1792,31 @@
     <button class="subtab" data-subtab="영업처" onclick="showSub('영업처')">📇 영업처 찾기</button>
     <button class="subtab" data-subtab="영업견적서" onclick="showSub('영업견적서')">🧾 견적서 만들기</button>
     <button class="subtab" data-subtab="영업학교" onclick="showSub('영업학교')">🏫 학교 영업</button>
+    <button class="subtab" data-subtab="영업비" onclick="showSub('영업비')">💳 영업비</button>
   </div>
+
+  <!-- 💳 영업비 (영업 선지출 → 재무팀 결제요청으로 전달 → 완료 시 지출 자동반영) -->
+  <div class="subpg" data-subpg="영업비">
+  <div class="card entry" style="margin-top:14px">
+    <h2>💳 영업비 보고 <span style="font-weight:500;color:var(--muted);font-size:12px">영업하며 쓴 돈(접대·식대·교통·선물 등) · 올리면 재무팀이 확인하고 돌려줘요</span></h2>
+    <div class="form-grid">
+      <div class="fld"><label>👤 보고자 <span style="color:var(--warn);font-weight:700">*누가 썼나요</span></label><select id="se_who" onchange="salesWhoToggle()"></select></div>
+      <div class="fld" id="se_whoCustomFld" style="display:none"><label>보고자 이름(직접 입력)</label><input id="se_whoCustom" placeholder="이름"></div>
+      <div class="fld"><label>날짜</label><input type="date" id="se_date"></div>
+      <div class="fld"><label>분류</label><select id="se_cat"><option>접대</option><option>식대</option><option>교통</option><option>선물</option><option>기타</option></select></div>
+      <div class="fld"><label>금액 (원)</label><input type="number" id="se_amount" placeholder="0"></div>
+      <div class="fld wide"><label>내용</label><input id="se_item" placeholder="예: ○○카페 사장 미팅 식사 / 거래처 명절 선물"></div>
+      <div class="fld wide"><label>고객/거래처 (선택)</label><input id="se_site" placeholder="예: ○○카페 / △△물류"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin:8px 0">💡 영업하며 <b>내 돈으로 먼저 쓴 것</b>을 올려요. 재무팀이 확인하면 <b>그 달 지출·순익에 자동 반영</b>되고 돌려드려요. (회사카드로 쓴 건 중복되니 빼고요.)</div>
+    <div class="settle-foot">
+      <span id="se_editMsg" style="display:none;color:var(--daman);font-weight:700;font-size:12.5px;margin-right:8px">✏️ 수정 중</span>
+      <button id="se_cancelBtn" class="del" style="display:none;border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-right:8px" onclick="salesExpenseEditCancel()">✖ 수정 취소</button>
+      <button id="se_saveBtn" class="primary" onclick="addSalesExpense()">＋ 영업비 올리기</button>
+    </div>
+    <div id="seExpList" style="margin-top:12px"></div>
+  </div>
+  </div><!-- /영업비 -->
 
   <!-- ① 📇 영업처 찾기 -->
   <div class="subpg" data-subpg="영업처">
@@ -2210,7 +2234,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-18";
+  window.AIHQ_DATA.calSync = "2026-12-18b";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -3377,110 +3401,117 @@ function rejectPayReq(i){ const d=getData(); const p=(d.payReqs||[])[i]; if(!p) 
   p.status='반려'; p.rejectReason=(r||'').trim(); p.rejectDate=realToday(); setData(d); render();
 }
 function delPayReq(i){ const d=getData(); if(!confirm('이 결제 요청을 삭제할까요?')) return; d.payReqs.splice(i,1); setData(d); render(); }
-/* ── 개인경비 청구 (운영팀 선지출 → 같은 결제요청 파이프라인 → 완료 시 지출·순익 자동반영) ── */
-var _odDelArm='';   // 두 번 눌러 지우기(네이티브 confirm 금지 — 기기별 무반응)
-var _oeEditId='';   // 수정 중인 청구 id
+/* ── 경비 청구 공통 (개인경비=운영팀 선지출 / 영업비=영업팀) → 결제요청 파이프라인 → 완료 시 지출·순익 자동반영 ── */
+var EXP_CFG={
+  '개인경비':{prefix:'oe', listId:'opsExpList', placeKey:'현장', addLabel:'＋ 청구 올리기', noun:'개인경비 청구'},
+  '영업비':  {prefix:'se', listId:'seExpList', placeKey:'거래처', addLabel:'＋ 영업비 올리기', noun:'영업비'}
+};
+var _expArm ={'개인경비':'','영업비':''};   // 두 번 눌러 지우기(네이티브 confirm 금지 — 기기별 무반응)
+var _expEdit={'개인경비':'','영업비':''};   // 수정 중인 id
+function _eg(prefix,f){ return document.getElementById(prefix+'_'+f); }
 function _roleOfName(nm){ for(var k in ROLE_INFO){ if(ROLE_INFO[k].name===nm) return k; } return ''; }
-function _oeMine(p){ if(CURRENT_ROLE==='대표') return true; if(p.filedByRole && p.filedByRole===CURRENT_ROLE) return true; return p.requesterRole ? (p.requesterRole===CURRENT_ROLE) : (p.requester===(typeof _whoName==='function'?_whoName():'')); }
-function _opsPeople(d){   // 청구자 후보: 로그인 직원 + 지금까지 쓴 청구자 이름(자동 축적). 짧은 이름은 역할 풀네임에 흡수.
+function _expMine(p){ if(CURRENT_ROLE==='대표') return true; if(p.filedByRole && p.filedByRole===CURRENT_ROLE) return true; return p.requesterRole ? (p.requesterRole===CURRENT_ROLE) : (p.requester===(typeof _whoName==='function'?_whoName():'')); }
+function _expPeople(d,kind){   // 보고자 후보: 로그인 직원 + 지금까지 쓴 이름(자동 축적). 짧은 이름은 역할 풀네임에 흡수.
   d=d||getData(); var out=[], seen={};
   var push=function(n){ if(typeof n!=='string') return; n=n.trim(); if(!n||n==='공통'||n==='공용'||seen[n]) return; seen[n]=1; out.push(n); };
   for(var k in ROLE_INFO) push(ROLE_INFO[k].name);
-  (d.payReqs||[]).forEach(function(p){ if(p.kind==='개인경비') push(p.requester); });
+  (d.payReqs||[]).forEach(function(p){ if(p.kind===kind) push(p.requester); });
   var roleNames=[]; for(var k2 in ROLE_INFO) roleNames.push(ROLE_INFO[k2].name);
   return out.filter(function(n){ return !roleNames.some(function(rn){ return rn!==n && rn.indexOf(n)>=0; }); });
 }
-function opsWhoToggle(){ var s=document.getElementById('oe_who'); var f=document.getElementById('oe_whoCustomFld'); if(f) f.style.display=(s&&s.value==='__custom__')?'':'none'; }
-function _oeClearInputs(){ ['oe_item','oe_amount','oe_site'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; }); }
-function _oeResetWho(){ var sel=document.getElementById('oe_who'); if(sel){ var mn=(typeof _whoName==='function'?_whoName():''); sel.value=[].slice.call(sel.options).some(function(o){return o.value===mn;})?mn:(sel.options[0]?sel.options[0].value:''); } var c=document.getElementById('oe_whoCustom'); if(c) c.value=''; opsWhoToggle(); }
-function _oeExitEdit(){ _oeEditId=''; var m=document.getElementById('oe_editMsg'); if(m) m.style.display='none'; var cb=document.getElementById('oe_cancelBtn'); if(cb) cb.style.display='none'; var sb=document.getElementById('oe_saveBtn'); if(sb) sb.textContent='＋ 청구 올리기'; }
-function addOpsExpense(){
-  var sel=document.getElementById('oe_who');
-  var who = sel ? sel.value : '';
-  if(who==='__custom__') who=(document.getElementById('oe_whoCustom').value||'').trim();
-  if(!who){ toast('누가 쓴 건지(청구자) 골라주세요.'); if(sel) sel.focus(); return; }
-  var item=(document.getElementById('oe_item').value||'').trim();
-  var amount=num('oe_amount');
-  if(!item){ toast('사유·내용을 입력하세요.'); var e=document.getElementById('oe_item'); if(e) e.focus(); return; }
-  if(amount<=0){ toast('금액을 입력하세요.'); var a=document.getElementById('oe_amount'); if(a) a.focus(); return; }
-  var cat=document.getElementById('oe_cat').value;
-  var site=(document.getElementById('oe_site').value||'').trim();
-  var date=document.getElementById('oe_date').value||realToday();
-  var memo=[cat, site?('현장:'+site):''].filter(Boolean).join(' · ');
+function expWhoToggle(kind){ var pf=EXP_CFG[kind].prefix; var s=_eg(pf,'who'); var f=_eg(pf,'whoCustomFld'); if(f) f.style.display=(s&&s.value==='__custom__')?'':'none'; }
+function _expClearInputs(kind){ var pf=EXP_CFG[kind].prefix; ['item','amount','site'].forEach(function(f){ var el=_eg(pf,f); if(el) el.value=''; }); }
+function _expResetWho(kind){ var pf=EXP_CFG[kind].prefix; var sel=_eg(pf,'who'); if(sel){ var mn=(typeof _whoName==='function'?_whoName():''); sel.value=[].slice.call(sel.options).some(function(o){return o.value===mn;})?mn:(sel.options[0]?sel.options[0].value:''); } var c=_eg(pf,'whoCustom'); if(c) c.value=''; expWhoToggle(kind); }
+function _expExitEdit(kind){ var pf=EXP_CFG[kind].prefix; _expEdit[kind]=''; var m=_eg(pf,'editMsg'); if(m) m.style.display='none'; var cb=_eg(pf,'cancelBtn'); if(cb) cb.style.display='none'; var sb=_eg(pf,'saveBtn'); if(sb) sb.textContent=EXP_CFG[kind].addLabel; }
+function expAdd(kind){
+  var cfg=EXP_CFG[kind], pf=cfg.prefix;
+  var sel=_eg(pf,'who'); var who = sel ? sel.value : '';
+  if(who==='__custom__') who=((_eg(pf,'whoCustom')||{}).value||'').trim();
+  if(!who){ toast('누가 쓴 건지(보고자) 골라주세요.'); if(sel) sel.focus(); return; }
+  var item=((_eg(pf,'item')||{}).value||'').trim();
+  var amount=num(pf+'_amount');
+  if(!item){ toast('내용을 입력하세요.'); var e=_eg(pf,'item'); if(e) e.focus(); return; }
+  if(amount<=0){ toast('금액을 입력하세요.'); var a=_eg(pf,'amount'); if(a) a.focus(); return; }
+  var cat=(_eg(pf,'cat')||{}).value||'';
+  var site=((_eg(pf,'site')||{}).value||'').trim();
+  var date=(_eg(pf,'date')||{}).value||realToday();
+  var memo=[cat, site?(cfg.placeKey+':'+site):''].filter(Boolean).join(' · ');
   var whoRole=_roleOfName(who);
   var d=getData(); d.payReqs=d.payReqs||[];
-  if(_oeEditId){   // 수정 저장
-    var p=(d.payReqs||[]).find(function(x){return x.id===_oeEditId;});
-    if(!p || !_oeMine(p) || p.status==='완료'){ _oeExitEdit(); _oeClearInputs(); _oeResetWho(); toast('수정할 수 없는 항목이에요.'); render(); return; }
+  if(_expEdit[kind]){   // 수정 저장
+    var p=(d.payReqs||[]).find(function(x){return x.id===_expEdit[kind];});
+    if(!p || !_expMine(p) || p.status==='완료'){ _expExitEdit(kind); _expClearInputs(kind); _expResetWho(kind); toast('수정할 수 없는 항목이에요.'); render(); return; }
     p.date=date; p.item=item; p.amount=amount; p.memo=memo; p.requester=who; p.requesterRole=whoRole;
-    setData(d); _oeExitEdit(); _oeClearInputs(); _oeResetWho(); render(); toast('청구를 고쳤어요 ✅'); return;
+    setData(d); _expExitEdit(kind); _expClearInputs(kind); _expResetWho(kind); render(); toast('고쳤어요 ✅'); return;
   }
-  d.payReqs.push({id:'oe'+Date.now()+Math.random().toString(36).slice(2,5), date:date, item:item, amount:amount, vendor:'',
-    memo:memo, status:'요청', reqDate:realToday(), doneDate:'', kind:'개인경비', requester:who, requesterRole:whoRole, filedByRole:CURRENT_ROLE});
-  setData(d); _oeClearInputs(); render();
-  toast('개인경비 청구를 올렸어요 ✅ 재무팀이 확인하면 돌려드려요.');
+  d.payReqs.push({id:'ex'+Date.now()+Math.random().toString(36).slice(2,5), date:date, item:item, amount:amount, vendor:'',
+    memo:memo, status:'요청', reqDate:realToday(), doneDate:'', kind:kind, requester:who, requesterRole:whoRole, filedByRole:CURRENT_ROLE});
+  setData(d); _expClearInputs(kind); render();
+  toast(cfg.noun+'를 올렸어요 ✅ 재무팀이 확인하면 돌려드려요.');
 }
-function opsExpenseEditStart(id){
+function expEditStart(kind,id){
+  var cfg=EXP_CFG[kind], pf=cfg.prefix;
   var d=getData(); var p=(d.payReqs||[]).find(function(x){return x.id===id;}); if(!p) return;
-  if(!_oeMine(p)){ toast('본인 청구만 수정할 수 있어요.'); return; }
+  if(!_expMine(p)){ toast('본인 것만 수정할 수 있어요.'); return; }
   if(p.status==='완료'){ toast('지급완료된 건은 수정할 수 없어요. 재무팀에 말씀하세요.'); return; }
-  _oeEditId=id; _odDelArm='';
-  var parts=String(p.memo||'').split(' · '); var cat=parts[0]||''; var site='';
-  parts.forEach(function(x){ if(x.indexOf('현장:')===0) site=x.slice(3); });
-  var selCat=document.getElementById('oe_cat'); if(selCat && [].slice.call(selCat.options).some(function(o){return o.value===cat||o.text===cat;})) selCat.value=cat;
-  var am=document.getElementById('oe_amount'); if(am) am.value=p.amount;
-  var it=document.getElementById('oe_item'); if(it) it.value=p.item||'';
-  var st=document.getElementById('oe_site'); if(st) st.value=site;
-  var dt=document.getElementById('oe_date'); if(dt) dt.value=p.date||realToday();
-  var sel=document.getElementById('oe_who');
+  _expEdit[kind]=id; _expArm[kind]='';
+  var parts=String(p.memo||'').split(' · '); var cat=parts[0]||''; var site=''; var pk=cfg.placeKey+':';
+  parts.forEach(function(x){ if(x.indexOf(pk)===0) site=x.slice(pk.length); });
+  var selCat=_eg(pf,'cat'); if(selCat && [].slice.call(selCat.options).some(function(o){return o.value===cat||o.text===cat;})) selCat.value=cat;
+  var am=_eg(pf,'amount'); if(am) am.value=p.amount;
+  var it=_eg(pf,'item'); if(it) it.value=p.item||'';
+  var st=_eg(pf,'site'); if(st) st.value=site;
+  var dt=_eg(pf,'date'); if(dt) dt.value=p.date||realToday();
+  var sel=_eg(pf,'who');
   if(sel){
     if([].slice.call(sel.options).some(function(o){return o.value===p.requester;})) sel.value=p.requester;
-    else { sel.value='__custom__'; var c=document.getElementById('oe_whoCustom'); if(c) c.value=p.requester||''; }
-    opsWhoToggle();
+    else { sel.value='__custom__'; var c=_eg(pf,'whoCustom'); if(c) c.value=p.requester||''; }
+    expWhoToggle(kind);
   }
-  var m=document.getElementById('oe_editMsg'); if(m) m.style.display='';
-  var cb=document.getElementById('oe_cancelBtn'); if(cb) cb.style.display='';
-  var sb=document.getElementById('oe_saveBtn'); if(sb) sb.textContent='✅ 수정 저장';
-  renderOpsExpense();
-  var host=document.getElementById('opsExpList'); if(host){ var card=host.closest('.card'); if(card && card.scrollIntoView) card.scrollIntoView({behavior:'smooth',block:'start'}); }
+  var m=_eg(pf,'editMsg'); if(m) m.style.display='';
+  var cb=_eg(pf,'cancelBtn'); if(cb) cb.style.display='';
+  var sb=_eg(pf,'saveBtn'); if(sb) sb.textContent='✅ 수정 저장';
+  renderExp(kind);
+  var host=document.getElementById(cfg.listId); if(host){ var card=host.closest('.card'); if(card && card.scrollIntoView) card.scrollIntoView({behavior:'smooth',block:'start'}); }
 }
-function opsExpenseEditCancel(){ _oeExitEdit(); _oeClearInputs(); _oeResetWho(); renderOpsExpense(); }
-function opsExpenseDelArm(id){
+function expEditCancel(kind){ _expExitEdit(kind); _expClearInputs(kind); _expResetWho(kind); renderExp(kind); }
+function expDelArm(kind,id){
   var p=(getData().payReqs||[]).find(function(x){return x.id===id;}); if(!p) return;
   if(p.status==='완료'){ toast('지급완료된 건은 지울 수 없어요. 재무팀에 말씀하세요.'); return; }
-  _odDelArm=id; renderOpsExpense();
+  _expArm[kind]=id; renderExp(kind);
 }
-function opsExpenseDelCancel(){ _odDelArm=''; renderOpsExpense(); }
-function opsExpenseDel(id){
+function expDelCancel(kind){ _expArm[kind]=''; renderExp(kind); }
+function expDel(kind,id){
   var d=getData(); var p=(d.payReqs||[]).find(function(x){return x.id===id;});
-  if(!p || p.status==='완료'){ _odDelArm=''; if(p) toast('지급완료된 건은 지울 수 없어요. 재무팀에 말씀하세요.'); renderOpsExpense(); return; }
-  if(_oeEditId===id){ _oeExitEdit(); _oeClearInputs(); _oeResetWho(); }
-  _odDelArm='';
+  if(!p || p.status==='완료'){ _expArm[kind]=''; if(p) toast('지급완료된 건은 지울 수 없어요. 재무팀에 말씀하세요.'); renderExp(kind); return; }
+  if(_expEdit[kind]===id){ _expExitEdit(kind); _expClearInputs(kind); _expResetWho(kind); }
+  _expArm[kind]='';
   d.payReqs=(d.payReqs||[]).filter(function(x){return x.id!==id;}); setData(d); render();
-  toast('청구를 지웠어요.');
+  toast('지웠어요.');
 }
-function renderOpsExpense(){
-  var host=document.getElementById('opsExpList'); if(!host) return;
-  var de=document.getElementById('oe_date'); if(de && !de.value) de.value=realToday();
+function renderExp(kind){
+  var cfg=EXP_CFG[kind], pf=cfg.prefix;
+  var host=document.getElementById(cfg.listId); if(!host) return;
+  var de=_eg(pf,'date'); if(de && !de.value) de.value=realToday();
   var d=getData(); var me=(typeof _whoName==='function'?_whoName():'담당자'); var boss=(CURRENT_ROLE==='대표');
   var esc=function(t){return String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
   var md=function(ds){return ds?((+ds.slice(5,7))+'/'+(+ds.slice(8,10))):'';};
-  // 청구자 드롭다운 채우기(이름 목록 바뀔 때만 재생성 — 입력 중 선택이 안 날아가게)
-  var sel=document.getElementById('oe_who');
+  // 보고자 드롭다운 채우기(이름 목록 바뀔 때만 재생성 — 입력 중 선택이 안 날아가게)
+  var sel=_eg(pf,'who');
   if(sel){
-    var people=_opsPeople(d); var sig=people.join('|');
+    var people=_expPeople(d,kind); var sig=people.join('|');
     if(sel.getAttribute('data-sig')!==sig){
       var cur=sel.value;
       sel.innerHTML=people.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'<option value="__custom__">✏️ 직접 입력…</option>';
       sel.setAttribute('data-sig',sig);
       if(cur && [].slice.call(sel.options).some(function(o){return o.value===cur;})) sel.value=cur;
       else sel.value = people.indexOf(me)>=0 ? me : (people[0]||'');
-      opsWhoToggle();
+      expWhoToggle(kind);
     }
   }
-  var list=(d.payReqs||[]).filter(function(p){ return p.kind==='개인경비' && _oeMine(p); });
+  var list=(d.payReqs||[]).filter(function(p){ return p.kind===kind && _expMine(p); });
   list.sort(function(a,b){ var sa=a.status==='요청'?0:1, sb=b.status==='요청'?0:1; if(sa!==sb) return sa-sb; return (b.reqDate||b.date||'').localeCompare(a.reqDate||a.date||''); });
-  if(!list.length){ host.innerHTML='<div style="color:var(--muted);font-size:13px;padding:10px 2px">아직 올린 개인경비 청구가 없어요.</div>'; return; }
+  if(!list.length){ host.innerHTML='<div style="color:var(--muted);font-size:13px;padding:10px 2px">아직 올린 '+cfg.noun+'가 없어요.</div>'; return; }
   var pend=list.filter(function(p){return p.status==='요청';}).reduce(function(s,p){return s+(+p.amount||0);},0);
   host.innerHTML=(pend>0?'<div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">확인중(받을 돈) 합계 <b style="color:var(--warn)">'+KRW(pend)+'</b></div>':'')
     +list.map(function(p){
@@ -3488,15 +3519,15 @@ function renderOpsExpense(){
       : (p.status==='반려' ? '<span style="color:var(--warn);font-weight:700;font-size:12px" title="'+(p.rejectReason?esc(p.rejectReason):'')+'">🚫 반려'+(p.rejectReason?' · '+esc(p.rejectReason):'')+'</span>'
       : '<span style="color:var(--warn);font-weight:700;font-size:12px;white-space:nowrap">⏳ 확인중</span>');
     var editable=(p.status!=='완료');
-    var armed=(p.id===_odDelArm);
-    var editBtn = (editable && !armed) ? '<button class="del" onclick="opsExpenseEditStart(\''+p.id+'\')" title="수정">✏️</button>' : '';
+    var armed=(p.id===_expArm[kind]);
+    var editBtn = (editable && !armed) ? '<button class="del" onclick="expEditStart(\''+kind+'\',\''+p.id+'\')" title="수정">✏️</button>' : '';
     var delUI = !editable ? ''
       : (armed
           ? '<span style="font-size:11.5px;color:var(--warn);font-weight:700">지울까요?</span>'
-            +'<button class="del" onclick="opsExpenseDel(\''+p.id+'\')" title="지움" style="color:var(--warn);font-weight:700">✓</button>'
-            +'<button class="del" onclick="opsExpenseDelCancel()" title="취소">↩</button>'
-          : '<button class="del" onclick="opsExpenseDelArm(\''+p.id+'\')" title="삭제">✕</button>');
-    var editing=(p.id===_oeEditId);
+            +'<button class="del" onclick="expDel(\''+kind+'\',\''+p.id+'\')" title="지움" style="color:var(--warn);font-weight:700">✓</button>'
+            +'<button class="del" onclick="expDelCancel(\''+kind+'\')" title="취소">↩</button>'
+          : '<button class="del" onclick="expDelArm(\''+kind+'\',\''+p.id+'\')" title="삭제">✕</button>');
+    var editing=(p.id===_expEdit[kind]);
     return '<div class="pay-line"'+(editing?' style="box-shadow:inset 3px 0 0 0 var(--daman);background:rgba(37,99,235,.05)"':'')+'>'
       +'<span class="who"><b>'+esc(p.item)+'</b> <b style="color:var(--warn)">'+KRW(p.amount)+'</b>'
         +(boss&&p.requester?' <span style="font-size:11px;font-weight:700;color:var(--daman)">('+esc(p.requester)+')</span>':'')
@@ -3506,6 +3537,15 @@ function renderOpsExpense(){
       +'<span style="display:flex;gap:6px;align-items:center">'+tag+editBtn+delUI+'</span></div>';
   }).join('');
 }
+// 하위호환 래퍼(기존 개인경비 마크업·훅 유지) + 영업비 래퍼
+function addOpsExpense(){ return expAdd('개인경비'); }
+function opsWhoToggle(){ return expWhoToggle('개인경비'); }
+function opsExpenseEditCancel(){ return expEditCancel('개인경비'); }
+function renderOpsExpense(){ return renderExp('개인경비'); }
+function addSalesExpense(){ return expAdd('영업비'); }
+function salesWhoToggle(){ return expWhoToggle('영업비'); }
+function salesExpenseEditCancel(){ return expEditCancel('영업비'); }
+function renderSalesExpense(){ return renderExp('영업비'); }
 function renderPayReqs(){
   const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const md=ds=>ds?`${+ds.slice(5,7)}/${+ds.slice(8,10)}`:'';
@@ -3513,7 +3553,7 @@ function renderPayReqs(){
   const list=(d.payReqs||[]).map((p,i)=>({p,i}));
   const pending=list.filter(x=>x.p.status==='요청'), done=list.filter(x=>x.p.status==='완료'), rejected=list.filter(x=>x.p.status==='반려');
   const sorted=pending.concat(done, rejected);   // 요청중 → 완료 → 반려
-  const mgSorted=sorted.filter(x=>x.p.kind!=='개인경비');   // 개인경비 청구(운영팀)는 경영관리팀 '보낸 요청'에서 제외
+  const mgSorted=sorted.filter(x=>x.p.kind!=='개인경비' && x.p.kind!=='영업비');   // 개인경비(운영팀)·영업비(영업팀) 보고는 경영관리팀 '보낸 요청'에서 제외
   const mgPendN=mgSorted.filter(x=>x.p.status==='요청').length, mgDoneN=mgSorted.filter(x=>x.p.status==='완료').length, mgRejN=mgSorted.filter(x=>x.p.status==='반려').length;
   const pendTotal=pending.reduce((a,x)=>a+(+x.p.amount||0),0);
   const meta=p=>[p.vendor?esc(p.vendor):'', p.memo?esc(p.memo):''].filter(Boolean).join(' · ');
@@ -3545,7 +3585,7 @@ function renderPayReqs(){
       const mt=meta(p);
       const dim=(p.status==='완료'||p.status==='반려')?'opacity:.6':'';
       const pre=p.status==='완료'?'✅ ':(p.status==='반려'?'🚫 ':'');
-      const kindTag=p.kind==='개인경비'?`<span style="font-size:11px;font-weight:700;color:var(--daman);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px">👤 ${esc(p.requester||'')} 개인경비</span>`:'';
+      const kindTag=(p.kind==='개인경비'||p.kind==='영업비')?`<span style="font-size:11px;font-weight:700;color:var(--daman);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px">👤 ${esc(p.requester||'')} ${esc(p.kind)}</span>`:'';
       return `<div class="pay-line" style="${dim}">
         <span class="who">${pre}${kindTag}<b>${esc(p.item)}</b> <b style="color:var(--warn)">${KRW(p.amount)}</b>
           <span style="color:var(--muted);font-size:12px">${mt?('· '+mt+' '):''}· 요청 ${md(p.reqDate)}${(p.status==='반려'&&p.rejectReason)?' · 반려: '+esc(p.rejectReason):''}</span></span>
@@ -3775,6 +3815,7 @@ function render(){
   renderPurchases();
   renderPayReqs();
   if(typeof renderOpsExpense==='function') renderOpsExpense();
+  if(typeof renderSalesExpense==='function') renderSalesExpense();
   renderCars();
   if(typeof renderSchools==='function') renderSchools();
 
