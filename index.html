@@ -2234,7 +2234,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-21";
+  window.AIHQ_DATA.calSync = "2026-12-21b";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -2643,15 +2643,18 @@ function getData(){
 function _clean(d){ const c=JSON.parse(JSON.stringify(d)); delete c._ver; return c; }
 /* 📤 일정만 app/hyeonjang/meta/cal 로 복사 — 현장 기록 앱(익명 로그인)이 읽는 전용 문서.
    app/state 에는 급여·인건비가 같이 있어 익명에게 열 수 없다.
-   이 경로는 현장 기록 앱이 이미 쓰고 있는 영역이라 보안 규칙을 손댈 필요가 없다. */
+   이 경로는 현장 기록 앱이 이미 쓰고 있는 영역이라 보안 규칙을 손댈 필요가 없다.
+   연락처가 들어가므로 지난 7일 ~ 앞으로 14일만 넘긴다. 범위를 넓히면 노출되는 고객 연락처도 늘어난다. */
 var _calMirrorLast='';
 function _calMirror(d){
   if(!fbDB||!d) return;
+  var day=function(n){ var t=new Date(); t.setDate(t.getDate()+n); var p=function(x){ return (x<10?"0":"")+x; }; return t.getFullYear()+"-"+p(t.getMonth()+1)+"-"+p(t.getDate()); };
+  var from=day(-7), to=day(14);
   var L=(d.schedule||[]).map(function(s){
     if(!s) return null;
     return {date:s.date||'',co:s.co||'',site:s.site||'',work:s.work||'',
             crew:s.crew||'',contact:s.contact||'',status:s.status||''};
-  }).filter(function(s){ return s&&s.date; });
+  }).filter(function(s){ return s&&s.date>=from&&s.date<=to; });
   var j=JSON.stringify(L);
   if(j===_calMirrorLast) return;          // 바뀐 게 없으면 쓰지 않음
   _calMirrorLast=j;

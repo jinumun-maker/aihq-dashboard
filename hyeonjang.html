@@ -822,7 +822,7 @@ function calAuto(){
 function calPull(){
  if(!CLOUD||!fbDB){toast('인터넷이 연결돼야 캘린더를 불러올 수 있어요.');return}
  var m=modal('<h2>캘린더에서 불러오기</h2>'+
-  '<p class="tiny" style="margin-bottom:11px">리미트 웹 일정 중 <b>연락처가 적혀 있는 현장</b>만 가져옵니다.</p>'+
+  '<p class="tiny" style="margin-bottom:11px">리미트 웹 일정 중 <b>연락처가 적혀 있는 현장</b>만 가져옵니다. 지난 7일부터 앞으로 14일까지의 일정만 있습니다.</p>'+
   '<div class="g2"><div class="field"><label>날짜</label><input id="cp_d" type="date" value="'+today()+'"></div>'+
    '<div class="field"><label>사업장</label><select id="cp_co">'+
     '<option value="">전체</option><option value="limit">리미트</option><option value="daman">다만산업</option></select></div></div>'+
