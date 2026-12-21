@@ -60,10 +60,10 @@ input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(
 .tl figure{margin:0 0 14px}
 .tl figure:last-child{margin-bottom:0}
 .tl figure img{width:100%;border-radius:10px;display:block;background:#EEF1EF}
-.tl figcaption{font-size:13.5px;color:#374151;margin-top:7px;line-height:1.6}
+.tl figcaption{white-space:pre-line;font-size:13.5px;color:#374151;margin-top:7px;line-height:1.6}
 .tl figcaption b{color:var(--ink)}
 .tl figcaption .mr{margin-top:3px}
-/* 설명이 같은 사진 묶음 — 두 줄로 놓고, 누르면 크게 */
+/* 같은 장소 사진 묶음 — 두 줄로 놓고, 누르면 크게 */
 .tl .grp{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
 .tl .grp .cell{min-width:0}
 .tl .grp .cell img{cursor:pointer;min-height:70px}
@@ -281,8 +281,36 @@ function cleanMore(L){
  return (Array.isArray(L)?L:[]).map(function(x){return String(x||'').trim().slice(0,160)})
   .filter(function(x){return x}).slice(0,5);
 }
-/* 단계와 설명(추가 설명 포함)이 모두 같으면 한 묶음 */
-function capKey(p){return JSON.stringify([p.stage||'',p.text||p.part||'',cleanMore(p.more)])}
+/* 같은 장소(부위) 사진끼리 한 묶음. 부위가 없는 사진은 설명이 같은 것끼리 */
+function placeGroups(L){
+ var out=[],at={};
+ (L||[]).forEach(function(p){
+  var k=p.part?'p|'+p.part:'t|'+(p.text||'');
+  if(at[k]===undefined){at[k]=out.length;out.push([])}
+  out[at[k]].push(p);
+ });
+ return out;
+}
+/* 묶음의 설명을 하나로 합친다. 저장된 사진별 설명은 건드리지 않고 보여줄 때만 합친다.
+   자동 문장은 상태를 모아 한 문장으로, 직접 쓴 문장은 그대로 이어 붙인다 */
+function mergeDesc(G,kind){
+ var conds=[],own=[],more=[],auto=false,p0=G[0]||{};
+ function add(L,x){if(x&&L.indexOf(x)<0)L.push(x)}
+ G.forEach(function(p){
+  tagList(p.cond).forEach(function(c){add(conds,c)});
+  var t=String(p.text||'').trim();
+  if(!t||t===sentence(p.stage,p.part,p.cond,kind))auto=true; else add(own,t);
+  (Array.isArray(p.more)?p.more:[]).forEach(function(x){add(more,String(x||'').trim())});
+ });
+ /* 직접 쓴 사진의 상태는 이미 그 글에 담겨 있으므로 자동 문장에는 자동 사진의 상태만 넣는다 */
+ var ac=[];
+ G.forEach(function(p){
+  var t=String(p.text||'').trim();
+  if(!t||t===sentence(p.stage,p.part,p.cond,kind))tagList(p.cond).forEach(function(c){add(ac,c)});
+ });
+ var L=(auto?[sentence(p0.stage,p0.part,ac.join(', '),kind)]:[]).concat(own).filter(function(x){return x});
+ return {text:L.join('\n'),more:more,cond:conds.join(', ')};
+}
 /* 버튼 여러 개 고르기 — 고른 것을 「가, 나」로 돌려준다 */
 function multiPick(m,box,cb){
  [].forEach.call(m.querySelectorAll(box+' button'),function(b){
@@ -600,19 +628,17 @@ var API={
   if(j.status==='예정')j.status='진행';
   return snapOut(u);
  },
- apiEditPhoto:function(t,id,pid,part,cond,text,stage,more,together){
+ apiEditPhoto:function(t,id,pids,part,cond,text,stage,more){
   var u=meOf(t);
   var j=DB.jobs.filter(function(x){return x.id===id})[0];
   if(!j)err('현장을 찾을 수 없어요.');
   if(!ownJob(u,j))err('담당 현장이 아니에요.');
-  var me0=(j.photos||[]).filter(function(p){return p.id===pid})[0];
-  if(!me0)err('사진을 찾을 수 없어요.');
-  var key=capKey(me0);   /* 같은 설명 사진까지 함께 고칠 때의 기준 */
+  if(!(j.photos||[]).some(function(p){return pids.indexOf(p.id)>=0}))err('사진을 찾을 수 없어요.');
   j.photos=(j.photos||[]).map(function(p){
-   if(p.id!==pid&&!(together&&capKey(p)===key))return p;
+   if(pids.indexOf(p.id)<0)return p;
    var st=(stage==='before'||stage==='during'||stage==='after')?stage:p.stage;
    var np=Object.assign({},p,{part:part,cond:cond,stage:st,more:more===undefined?cleanMore(p.more):cleanMore(more)});
-   np.text=(text!=null&&String(text).trim())?String(text).slice(0,600):sentence(st,part,cond,j.kind);
+   np.text=(text!=null&&String(text).trim())?String(text).slice(0,1200):sentence(st,part,cond,j.kind);
    return np;
   });
   return snapOut(u);
@@ -1024,17 +1050,17 @@ function viewJob(id){
   h+='<div class="card"><h2>'+STAGE[s]+' <span class="tiny" style="font-weight:600">'+L.length+'장</span></h2>';
   if(!L.length)h+='<p class="muted">아직 없어요.</p>';
   else h+='<div class="grid">'+L.map(function(p){
-   return '<div class="ph" data-p="'+p.id+'"><img alt="'+esc(p.text||STAGE[s])+'" src="'+(BLOB[p.id]||'')+'">'+
+   return '<div class="ph" data-p="'+p.id+'" data-one="'+p.id+'" style="cursor:pointer"><img alt="'+esc(p.text||STAGE[s])+'" src="'+(BLOB[p.id]||'')+'">'+
     '<button class="x" data-del="'+p.id+'">×</button>'+
-    '<span class="lb">'+esc(p.part||'부위 미지정')+'</span></div>';
-  }).join('')+'</div>';
-  if(L.length)h+='<div class="lst" style="margin-top:10px">'+L.map(function(p){
-   return '<div class="item"><div class="row sp"><span class="tiny">'+esc(p.part||'—')+(p.cond?' · '+esc(p.cond):'')+
-    (j.cover===p.id?' <span class="pill p-done">커버</span>':'')+'</span>'+
-    '<div class="row"><button class="btn ghost sm" data-cv="'+p.id+'">'+(j.cover===p.id?'커버 해제':'커버로')+'</button>'+
-    '<button class="btn ghost sm" data-ed="'+p.id+'">설명 고치기·추가</button></div></div>'+
-    '<p style="font-size:13.5px;margin-top:6px">'+esc(p.text||'(설명 없음)')+'</p>'+
-    cleanMore(p.more).map(function(x){return '<p style="font-size:13.5px;margin-top:3px">'+esc(x)+'</p>'}).join('')+'</div>';
+    '<span class="lb">'+(j.cover===p.id?'★ 대표 · ':'')+esc(p.part||'부위 미지정')+'</span></div>';
+  }).join('')+'</div><p class="tiny" style="margin-top:8px">사진을 누르면 대표 사진으로 정하거나 그 사진만 고칠 수 있어요.</p>';
+  /* 같은 장소 사진은 설명을 한 번만 */
+  if(L.length)h+='<div class="lst" style="margin-top:10px">'+placeGroups(L).map(function(G){
+   var d=mergeDesc(G,j.kind);
+   return '<div class="item"><div class="row sp"><span class="tiny">'+esc(G[0].part||'부위 미지정')+' · 사진 '+G.length+'장'+(d.cond?' · '+esc(d.cond):'')+'</span>'+
+    '<button class="btn ghost sm" data-ed="'+G.map(function(p){return p.id}).join(',')+'">설명 고치기·추가</button></div>'+
+    '<p style="font-size:13.5px;margin-top:6px;white-space:pre-line">'+esc(d.text||'(설명 없음)')+'</p>'+
+    d.more.map(function(x){return '<p style="font-size:13.5px;margin-top:3px">'+esc(x)+'</p>'}).join('')+'</div>';
   }).join('')+'</div>';
   h+='</div>';
  });
@@ -1093,12 +1119,10 @@ function viewJob(id){
   };
  });
  [].forEach.call(document.querySelectorAll('[data-ed]'),function(b){
-  b.onclick=function(){editPhoto(j,b.dataset.ed)};
+  b.onclick=function(){editPhoto(j,b.dataset.ed.split(','))};
  });
- [].forEach.call(document.querySelectorAll('[data-cv]'),function(b){
-  b.onclick=function(){
-   send('apiSetCover',[S.token,j.id,b.dataset.cv],'커버를 바꿨어요.').then(function(){pushPub(j.id)});
-  };
+ [].forEach.call(document.querySelectorAll('[data-one]'),function(b){
+  b.onclick=function(){photoMenu(j,b.dataset.one)};
  });
 
  if($('bOn'))$('bOn').onclick=function(){
@@ -1258,26 +1282,49 @@ function tagSheet(job,stage,files){
  };
 }
 
-function editPhoto(job,pid){
+/* 사진 한 장을 눌렀을 때 — 대표 사진 정하기, 그 사진만 고치기 */
+function photoMenu(job,pid){
  var p=(job.photos||[]).filter(function(x){return x.id===pid})[0];
  if(!p)return;
+ var on=job.cover===pid;
+ var m=modal('<h2>'+esc(STAGE[p.stage]||'')+' · '+esc(p.part||'부위 미지정')+'</h2>'+
+  '<img alt="'+esc(p.text||'')+'" src="'+(BLOB[pid]||'')+'" style="width:100%;border-radius:10px;display:block;background:#EEF1EF;margin-bottom:12px">'+
+  '<button class="btn" data-c style="width:100%;margin-bottom:8px">'+(on?'대표 사진 해제':'대표 사진으로')+'</button>'+
+  '<p class="tiny" style="margin-bottom:12px">대표 사진은 고객 화면 맨 위에 크게 보입니다.</p>'+
+  '<button class="btn ghost" data-e style="width:100%;margin-bottom:8px">이 사진만 고치기</button>'+
+  '<button class="btn ghost" data-n style="width:100%">닫기</button>');
+ if(!BLOB[pid])phGet(pid).then(function(d){if(d)m.querySelector('img').src=d});
+ m.querySelector('[data-n]').onclick=function(){m.remove()};
+ m.querySelector('[data-e]').onclick=function(){m.remove();editPhoto(job,[pid])};
+ m.querySelector('[data-c]').onclick=function(){
+  m.remove();
+  send('apiSetCover',[S.token,job.id,pid],on?'대표 사진을 해제했어요.':'대표 사진으로 정했어요.').then(function(){pushPub(job.id)});
+ };
+}
+
+/* pids — 함께 고칠 사진들(같은 장소 묶음 또는 한 장) */
+function editPhoto(job,pids){
+ var G=(job.photos||[]).filter(function(x){return pids.indexOf(x.id)>=0});
+ var p=G[0];
+ if(!p)return;
+ var D=G.length>1?mergeDesc(G,job.kind):{text:p.text||'',more:cleanMore(p.more),cond:p.cond||''};
+ /* 추가 설명 칸은 5개까지라, 넘치는 것은 잃지 않게 본문으로 옮긴다 */
+ var txt0=[D.text].concat(D.more.slice(5)).filter(function(x){return x}).join('\n');
  var set=setOf(job.kind);
- var part=p.part||'',cond=p.cond||'',stg=p.stage||'before';
+ var part=p.part||'',cond=D.cond,stg=p.stage||'before';
  var pOn=tagList(part),cOn=tagList(cond);
- var same=(job.photos||[]).filter(function(x){return x.id!==pid&&capKey(x)===capKey(p)}).length;
- var m=modal('<h2>설명 고치기</h2>'+
+ var m=modal('<h2>설명 고치기'+(G.length>1?' — 사진 '+G.length+'장':'')+'</h2>'+
   '<div class="field"><label>단계 — 잘못 올렸으면 여기서 옮깁니다</label><div class="stagepick" id="e_stage">'+
    ['before','during','after'].map(function(x){return '<button data-v="'+x+'"'+(x===stg?' class="on"':'')+'>'+STAGE[x]+'</button>'}).join('')+'</div></div>'+
   '<div class="field"><label>어디 (여러 개 고를 수 있어요)</label><div class="tags" id="e_part">'+
    PARTS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(pOn.indexOf(x)>=0?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
   '<div class="field"><label>상태 (여러 개 고를 수 있어요)</label><div class="tags" id="e_cond">'+
    CONDS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(cOn.indexOf(x)>=0?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
-  '<div class="field"><label>설명 (비우면 자동으로 다시 씁니다)</label><textarea id="e_txt" rows="3" maxlength="600">'+esc(p.text||'')+'</textarea></div>'+
+  '<div class="field"><label>설명 (비우면 자동으로 다시 씁니다)</label><textarea id="e_txt" rows="3" maxlength="1200">'+esc(txt0)+'</textarea></div>'+
   '<div class="field"><label>추가 설명</label><div id="e_more"></div></div>'+
-  (same?'<label style="display:flex;gap:9px;align-items:center;font-size:14px;margin:4px 0 14px;cursor:pointer"><input type="checkbox" id="e_all" style="width:20px;height:20px;flex:none;margin:0">설명이 같은 다른 사진 '+same+'장도 함께 바꾸기</label>':'')+
   '<div class="row sp"><button class="btn ghost sm" data-n>취소</button><button class="btn sm" data-y>저장</button></div>');
  function redraw(){m.querySelector('#e_txt').value=sentence(stg,part,cond,job.kind)}
- var getMore=moreBox(m,'#e_more',p.more);
+ var getMore=moreBox(m,'#e_more',D.more);
  /* 단계는 항상 하나 — 끌 수 없습니다 */
  [].forEach.call(m.querySelectorAll('#e_stage button'),function(b){
   b.onclick=function(){
@@ -1290,9 +1337,8 @@ function editPhoto(job,pid){
  m.querySelector('[data-n]').onclick=function(){m.remove()};
  m.querySelector('[data-y]').onclick=function(){
   var t=m.querySelector('#e_txt').value,more=getMore();
-  var all=!!(m.querySelector('#e_all')&&m.querySelector('#e_all').checked);
   m.remove();
-  send('apiEditPhoto',[S.token,job.id,pid,part,cond,t,stg,more,all],all?(same+1)+'장을 고쳤어요.':'고쳤어요.').then(function(){pushPub(job.id)});
+  send('apiEditPhoto',[S.token,job.id,pids,part,cond,t,stg,more],G.length>1?'사진 '+G.length+'장의 설명을 고쳤어요.':'고쳤어요.').then(function(){pushPub(job.id)});
  };
 }
 
@@ -1418,15 +1464,6 @@ function renderPublic(tk){
   function markOf(pid){return marks.filter(function(m){return m.photoId===pid})[0]}
   var by={before:[],during:[],after:[]};
   items.forEach(function(p){(by[p.stage]||by.before).push(p)});
-  function groups(L){
-   var out=[],at={};
-   L.forEach(function(p){
-    var k=capKey(p);
-    if(at[k]===undefined){at[k]=out.length;out.push([])}
-    out[at[k]].push(p);
-   });
-   return out;
-  }
 
   var h='<header><div><h1>'+esc(c.name||'작업 현황')+'</h1>'+
    '<div class="who">'+esc(d.cust||'')+(d.kind?' · '+esc(d.kind):'')+'</div></div></header>';
@@ -1451,11 +1488,11 @@ function renderPublic(tk){
     var L=by[st];
     if(!L.length)return;
     h+='<div class="blk"><div class="hd '+st+'">'+STAGE[st]+' · '+L.length+'장</div><div class="bd">'+
-     groups(L).map(function(G){
-      /* 설명이 같은 사진은 묶고 설명은 한 번만. 「다시 봐주세요」는 사진마다 남긴다 */
-      var p0=G[0],one=G.length===1;
-      var cap='<figcaption>'+esc(p0.text||p0.part||'')+
-       cleanMore(p0.more).map(function(x){return '<div class="mr">'+esc(x)+'</div>'}).join('')+'</figcaption>';
+     placeGroups(L).map(function(G){
+      /* 같은 장소 사진은 묶고 설명은 한 번만. 「다시 봐주세요」는 사진마다 남긴다 */
+      var D=mergeDesc(G,d.kind),one=G.length===1;
+      var cap='<figcaption>'+esc(D.text||G[0].part||'')+
+       D.more.map(function(x){return '<div class="mr">'+esc(x)+'</div>'}).join('')+'</figcaption>';
       return '<figure>'+(one?'':'<div class="grp">')+G.map(function(p){
        var mk=markOf(p.id);
        return '<div class="cell" data-q="'+esc(p.id)+'">'+
