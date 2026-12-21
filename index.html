@@ -2234,7 +2234,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-18b";
+  window.AIHQ_DATA.calSync = "2026-12-21";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -2641,6 +2641,23 @@ function getData(){
   return _seed(_merge(_rawSource()));
 }
 function _clean(d){ const c=JSON.parse(JSON.stringify(d)); delete c._ver; return c; }
+/* 📤 일정만 app/hyeonjang/meta/cal 로 복사 — 현장 기록 앱(익명 로그인)이 읽는 전용 문서.
+   app/state 에는 급여·인건비가 같이 있어 익명에게 열 수 없다.
+   이 경로는 현장 기록 앱이 이미 쓰고 있는 영역이라 보안 규칙을 손댈 필요가 없다. */
+var _calMirrorLast='';
+function _calMirror(d){
+  if(!fbDB||!d) return;
+  var L=(d.schedule||[]).map(function(s){
+    if(!s) return null;
+    return {date:s.date||'',co:s.co||'',site:s.site||'',work:s.work||'',
+            crew:s.crew||'',contact:s.contact||'',status:s.status||''};
+  }).filter(function(s){ return s&&s.date; });
+  var j=JSON.stringify(L);
+  if(j===_calMirrorLast) return;          // 바뀐 게 없으면 쓰지 않음
+  _calMirrorLast=j;
+  fbDB.collection('app').doc('hyeonjang').collection('meta').doc('cal').set({schedule:L,at:Date.now()})
+    .catch(function(e){ console.error('일정 복사 실패', e); });
+}
 function _cloudSave(d){
   if(!fbDB) return;
   _pendingLocal=true;   // 로컬 편집 발생 → 클라우드 저장 완료 전까진 서버 스냅샷이 덮지 않게
@@ -2658,7 +2675,7 @@ function _cloudSave(d){
         if(JSON.stringify(snapshot[k])!==JSON.stringify(_lastCloud[k])) changed[k]=snapshot[k];
       });
     }
-    function ok(){ _lastCloud=snapshot; _pendingLocal=false; }
+    function ok(){ _lastCloud=snapshot; _pendingLocal=false; _calMirror(snapshot); }
     function fail(e){ _pendingLocal=false; console.error('클라우드 저장 실패', e); }
     if(changed===null){                          // 기준 없음(최초 저장) → 전체 저장
       ref.set(snapshot).then(ok).catch(fail);
@@ -2683,6 +2700,7 @@ function startCloudSync(){
     if(_pendingLocal && !(snap.metadata && snap.metadata.hasPendingWrites)) return;
     CLOUD_D=_seed(snap.data());
     _lastCloud=_clean(CLOUD_D);   // 저장 기준 갱신(서버 최신 상태) → 이후 _cloudSave는 '바뀐 필드'만 보냄
+    _calMirror(_lastCloud);       // 📤 일정만 app/cal 로 복사(현장 기록 앱용)
     if(_applyCalSync(CLOUD_D)){ _cloudSave(CLOUD_D); }   // 구글 캘린더 최신화 1회 반영(바뀐 캘린더 필드만 저장)
     render();
     if(!_calAutoRan){ _calAutoRan=true; setTimeout(function(){ try{ renderCalAutoPanel(); runCalAuto(); }catch(e){} }, 1500); }

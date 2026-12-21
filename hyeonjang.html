@@ -751,16 +751,23 @@ function guessKind(work,co){
    현장을 미리 만들어두지 않는다 — 누르는 순간 만들어진다.
    그래서 일정이 바뀌어도 쓰레기가 쌓이지 않는다.
    --------------------------------------------------------- */
-var CALCACHE=null, CALAT=0;
+var CALCACHE=null, CALAT=0, CALERR='';
+/* 리미트 웹이 app/hyeonjang/meta/cal 에 복사해 둔 일정만 읽는다.
+   app/state 에는 급여가 같이 있어 이 앱(익명 로그인)으로는 읽을 수 없다. */
+function calRef(){return fbDB.collection('app').doc('hyeonjang').collection('meta').doc('cal')}
 function calFetch(){
- if(!CLOUD||!fbDB)return Promise.resolve([]);
+ if(!CLOUD||!fbDB){CALERR='오프라인';return Promise.resolve([])}
  if(CALCACHE&&(Date.now()-CALAT)<60000)return Promise.resolve(CALCACHE);
- return fbDB.collection('app').doc('state').get().then(function(s){
+ return calRef().get().then(function(s){
   var root=s.exists?(s.data()||{}):{};
-  CALCACHE=root.schedule||(root.d&&root.d.schedule)||[];
-  CALAT=Date.now();
+  CALCACHE=root.schedule||[];
+  CALAT=Date.now(); CALERR=s.exists?'':'빈문서';
   return CALCACHE;
- }).catch(function(){return []});
+ }).catch(function(e){
+  CALERR=(e&&e.code)||'오류';
+  CALCACHE=null;
+  return [];
+ });
 }
 function calAuto(){
  var box=$('calBox');
@@ -773,6 +780,17 @@ function calAuto(){
    /* 이미 만든 현장은 빼기 */
    return !(S.jobs||[]).some(function(j){return j.date===x.date&&j.cust===(x.site||'')});
   }).sort(function(a,b){return a.date<b.date?-1:1}).slice(0,15);
+  if(CALERR){
+   box.innerHTML='<div class="card" style="border-color:#C2410C">'+
+    '<h2 style="color:#C2410C">리미트 웹 일정을 못 읽었어요</h2>'+
+    '<p class="tiny">사유: '+esc(CALERR)+'<br>'+
+    (CALERR==='permission-denied'
+      ? '보안 규칙에서 막혀 있습니다. 대표님께 알려주세요.'
+      : (CALERR==='빈문서'
+         ? '리미트 웹을 한 번 열었다 닫으면 일정이 넘어옵니다.'
+         : '잠시 뒤 새로고침해 주세요.'))+'</p></div>';
+   return;
+  }
   if(!L.length){box.innerHTML='';return}
   box.innerHTML='<div class="card" style="border-color:var(--main)">'+
    '<h2 style="color:var(--main)">리미트 웹 일정 '+L.length+'건</h2>'+
@@ -816,10 +834,10 @@ function calPull(){
   var date=m.querySelector('#cp_d').value,co=m.querySelector('#cp_co').value;
   var out=m.querySelector('#cp_out');
   out.innerHTML='<p class="muted">불러오는 중…</p>';
-  fbDB.collection('app').doc('state').get().then(function(s){
-   if(!s.exists){out.innerHTML='<p class="muted">리미트 웹 데이터를 찾을 수 없어요.</p>';return}
+  calRef().get().then(function(s){
+   if(!s.exists){out.innerHTML='<p class="muted">아직 일정이 넘어오지 않았어요.<br>리미트 웹을 한 번 열었다 닫으면 넘어옵니다.</p>';return}
    var root=s.data()||{};
-   var sch=root.schedule||(root.d&&root.d.schedule)||[];
+   var sch=root.schedule||[];
    var L=sch.filter(function(x){
     if(!x||x.date!==date)return false;
     if(co&&x.co!==co)return false;
@@ -853,7 +871,7 @@ function calPull(){
    });
   }).catch(function(e){
    console.error(e);
-   out.innerHTML='<p class="muted">불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>';
+   out.innerHTML='<p class="muted">불러오지 못했어요. 사유: '+esc((e&&e.code)||'알 수 없음')+'</p>';
   });
  };
 }
