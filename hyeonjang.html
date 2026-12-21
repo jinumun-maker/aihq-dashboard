@@ -212,7 +212,7 @@ var CONDS={
  폴리싱:['레이턴스','기존 코팅','크랙','단차','오염·얼룩','요철'],
  줄눈:['곰팡이','변색','들뜸','파손','백화']
 };
-/* 상태 → 처치(계획·진행에 쓰는 말) */
+/* 예전 말투 — 이미 저장된 자동 문장을 알아보는 데만 쓴다. 고치거나 지우면 옛 사진의 글이 새 말투로 안 바뀐다 */
 var FIX={
  '기름때':'전용 알칼리 약품으로 불려서 제거',
  '찌든때':'스팀과 약품을 함께 써서 제거',
@@ -237,7 +237,7 @@ var FIX={
  '파손':'파손 부위를 메우고 재시공',
  '백화':'백화를 제거하고 발수 처리'
 };
-/* 상태 → 완료했을 때 쓰는 말 (없으면 '제거했습니다') */
+/* 예전 말투의 완료 문장 */
 var DONE={
  '레이턴스':'연마로 정리했습니다.','기존 코팅':'연마로 걷어냈습니다.','크랙':'충전하고 평탄화했습니다.',
  '단차':'연마로 잡았습니다.','오염·얼룩':'연마와 세척으로 정리했습니다.','요철':'평탄하게 정리했습니다.',
@@ -259,8 +259,8 @@ function setOf(kind){
 }
 /* 부위·상태를 여러 개 고르면 「주방, 후드」처럼 이어서 저장한다 */
 function tagList(s){return String(s||'').split(', ').filter(function(x){return x})}
-/* 상태를 둘 이상 골랐을 때 */
-function sentenceMany(stage,part,L){
+/* 예전 말투 — 상태를 둘 이상 골랐을 때 */
+function oldSentenceMany(stage,part,L){
  var all=L.join(', '),last=L[L.length-1];
  function plan(){
   return L.map(function(c){
@@ -280,10 +280,10 @@ function sentenceMany(stage,part,L){
   return by[k].join(', ')+josa(by[k][by[k].length-1],'을','를')+' '+k;
  }).join(' ');
 }
-function sentence(stage,part,cond,kind){
+function oldSentence(stage,part,cond){
  if(!part)return '';
  var many=tagList(cond);
- if(many.length>1)return sentenceMany(stage,part,many);
+ if(many.length>1)return oldSentenceMany(stage,part,many);
  var fix=FIX[cond]||'';
  if(stage==='before'){
   if(!cond)return part+' 작업 전 상태입니다.';
@@ -296,6 +296,72 @@ function sentence(stage,part,cond,kind){
  if(!cond)return part+' 작업을 마쳤습니다.';
  return part+'의 '+cond+josa(cond,'을','를')+' '+(DONE[cond]||'제거했습니다.');
 }
+/* 고객에게 보이는 말투. 뒤에 「겠습니다 / 고 있습니다 / 고,」가 붙으므로 모두 「…드리」로 끝낸다 */
+var CARE={
+ '기름때':'전용 알칼리 약품으로 충분히 불려 말끔히 제거해 드리',
+ '찌든때':'스팀과 약품을 함께 사용해 꼼꼼히 제거해 드리',
+ '물때·석회':'산성 약품과 스크래퍼로 세심하게 제거해 드리',
+ '곰팡이':'곰팡이 제거제를 도포하고 살균까지 꼼꼼히 해 드리',
+ '먼지':'진공으로 흡입한 뒤 물걸레로 깔끔하게 마감해 드리',
+ '스티커 자국':'전용 리무버로 녹여 깔끔하게 제거해 드리',
+ '페인트 자국':'스크래퍼로 조심스럽게 긁어낸 뒤 깔끔하게 마감해 드리',
+ '녹':'녹 제거제로 처리한 뒤 물기까지 제거해 드리',
+ '실리콘 변색':'표면을 세척한 뒤 상태를 세심하게 확인해 드리',
+ '배수구 냄새':'배수구를 분해해 세척하고 살균까지 해 드리',
+ '시공 잔재':'말끔히 걷어내고 바닥까지 깨끗하게 세척해 드리',
+ '머리카락·이물':'구석까지 흡입해 말끔히 제거해 드리',
+ '레이턴스':'1차 연마로 표면을 고르게 정리해 드리',
+ '기존 코팅':'연마로 꼼꼼히 제거해 드리',
+ '크랙':'빈틈없이 충전한 뒤 평탄하게 다듬어 드리',
+ '단차':'연마로 세심하게 정리해 드리',
+ '오염·얼룩':'연마와 세척을 병행해 깨끗하게 정리해 드리',
+ '요철':'단계별 연마로 평탄하게 맞춰 드리',
+ '변색':'기존 줄눈을 제거하고 새로 시공해 드리',
+ '들뜸':'들뜬 부분을 걷어내고 새로 시공해 드리',
+ '파손':'파손된 부분을 메우고 새로 시공해 드리',
+ '백화':'깨끗이 제거하고 발수 처리까지 해 드리'
+};
+/* 완료 문장 — 「곰팡이를 …」 뒤에 붙는다 (없으면 '꼼꼼히 제거해 드렸습니다.') */
+var CARED={
+ '레이턴스':'연마로 고르게 정리해 드렸습니다.','기존 코팅':'연마로 깔끔하게 제거해 드렸습니다.',
+ '크랙':'충전하고 평탄하게 다듬어 드렸습니다.','단차':'연마로 세심하게 정리해 드렸습니다.',
+ '오염·얼룩':'연마와 세척으로 깨끗하게 정리해 드렸습니다.','요철':'평탄하게 다듬어 드렸습니다.',
+ '변색':'제거하고 새로 시공해 드렸습니다.','들뜸':'걷어내고 새로 시공해 드렸습니다.',
+ '파손':'메우고 새로 시공해 드렸습니다.','백화':'제거하고 발수 처리까지 해 드렸습니다.',
+ '배수구 냄새':'분해 세척과 살균으로 관리해 드렸습니다.','실리콘 변색':'꼼꼼히 세척해 드렸습니다.',
+ '시공 잔재':'걷어내고 깨끗하게 세척해 드렸습니다.'
+};
+function sentence(stage,part,cond,kind){
+ if(!part)return '';
+ var L=tagList(cond);
+ if(!L.length){
+  if(stage==='before')return part+' 작업 전 모습입니다. 꼼꼼히 살펴 정성껏 작업해 드리겠습니다.';
+  if(stage==='during')return part+' 작업을 정성껏 진행하고 있습니다.';
+  return part+' 작업을 정성껏 마무리해 드렸습니다.';
+ }
+ var all=L.join(', '),last=L[L.length-1];
+ function care(c){return CARE[c]||'꼼꼼히 제거해 드리'}
+ function each(){return L.map(function(c){return c+josa(c,'은','는')+' '+care(c)}).join('고, ')}
+ if(stage==='before')return part+'에서 '+all+josa(last,'이','가')+' 확인되었습니다. '+(L.length>1?each():care(cond))+'겠습니다.';
+ if(stage==='during')return part+'의 '+each()+'고 있습니다.';
+ /* 완료 — 처리 방법이 같은 것끼리 한 문장으로 */
+ var ks=[],by={};
+ L.forEach(function(c){
+  var k=CARED[c]||'꼼꼼히 제거해 드렸습니다.';
+  if(!by[k]){by[k]=[];ks.push(k)}
+  by[k].push(c);
+ });
+ return part+'의 '+ks.map(function(k){
+  return by[k].join(', ')+josa(by[k][by[k].length-1],'을','를')+' '+k;
+ }).join(' ');
+}
+/* 직접 쓴 글이 아니라 자동 문장인가 (예전 말투 포함) */
+function isAuto(p,kind){
+ var t=String(p.text||'').trim();
+ return !t||t===sentence(p.stage,p.part,p.cond,kind)||t===oldSentence(p.stage,p.part,p.cond);
+}
+/* 화면에 보일 글 — 자동 문장은 지금 말투로, 직접 쓴 글은 그대로 */
+function showText(p,kind){return isAuto(p,kind)?sentence(p.stage,p.part,p.cond,kind):String(p.text||'').trim()}
 var STAGE={before:'작업 전',during:'작업 중',after:'작업 후'};
 /* 추가 설명 — 빈 칸은 버리고 5개까지 */
 function cleanMore(L){
@@ -320,14 +386,13 @@ function mergeDesc(G,kind){
  G.forEach(function(p){
   tagList(p.cond).forEach(function(c){add(conds,c)});
   var t=String(p.text||'').trim();
-  if(!t||t===sentence(p.stage,p.part,p.cond,kind))auto=true; else add(own,t);
+  if(isAuto(p,kind))auto=true; else add(own,t);
   (Array.isArray(p.more)?p.more:[]).forEach(function(x){add(more,String(x||'').trim())});
  });
  /* 직접 쓴 사진의 상태는 이미 그 글에 담겨 있으므로 자동 문장에는 자동 사진의 상태만 넣는다 */
  var ac=[];
  G.forEach(function(p){
-  var t=String(p.text||'').trim();
-  if(!t||t===sentence(p.stage,p.part,p.cond,kind))tagList(p.cond).forEach(function(c){add(ac,c)});
+  if(isAuto(p,kind))tagList(p.cond).forEach(function(c){add(ac,c)});
  });
  var L=(auto?[sentence(p0.stage,p0.part,ac.join(', '),kind)]:[]).concat(own).filter(function(x){return x});
  return {text:L.join('\n'),more:more,cond:conds.join(', ')};
@@ -1117,7 +1182,7 @@ function viewJob(id){
    (L.length?'<span class="op">'+(on?'접기':'펼치기')+'</span>':'')+'</button>'+
    '<div class="foldbd'+(on&&L.length?'':' hidden')+'">';
   if(L.length)h+='<div class="grid">'+L.map(function(p){
-   return '<div class="ph" data-p="'+p.id+'" data-one="'+p.id+'" style="cursor:pointer"><img alt="'+esc(p.text||STAGE[s])+'" src="'+(BLOB[p.id]||'')+'">'+
+   return '<div class="ph" data-p="'+p.id+'" data-one="'+p.id+'" style="cursor:pointer"><img alt="'+esc(showText(p,j.kind)||STAGE[s])+'" src="'+(BLOB[p.id]||'')+'">'+
     '<button class="x" data-del="'+p.id+'">×</button>'+
     '<span class="lb">'+(j.cover===p.id?'★ 대표 · ':'')+esc(p.part||'부위 미지정')+'</span></div>';
   }).join('')+'</div><p class="tiny" style="margin-top:8px">사진을 누르면 대표 사진으로 정하거나 그 사진만 고칠 수 있어요.</p>';
@@ -1429,7 +1494,7 @@ function photoMenu(job,pid){
  if(!p)return;
  var on=job.cover===pid;
  var m=modal('<h2>'+esc(STAGE[p.stage]||'')+' · '+esc(p.part||'부위 미지정')+'</h2>'+
-  '<img alt="'+esc(p.text||'')+'" src="'+(BLOB[pid]||'')+'" style="width:100%;border-radius:10px;display:block;background:#EEF1EF;margin-bottom:12px">'+
+  '<img alt="'+esc(showText(p,job.kind))+'" src="'+(BLOB[pid]||'')+'" style="width:100%;border-radius:10px;display:block;background:#EEF1EF;margin-bottom:12px">'+
   '<button class="btn" data-c style="width:100%;margin-bottom:8px">'+(on?'대표 사진 해제':'대표 사진으로')+'</button>'+
   '<p class="tiny" style="margin-bottom:12px">대표 사진은 고객 화면 맨 위에 크게 보입니다.</p>'+
   '<button class="btn ghost" data-e style="width:100%;margin-bottom:8px">이 사진만 고치기</button>'+
@@ -1448,7 +1513,7 @@ function editPhoto(job,pids){
  var G=(job.photos||[]).filter(function(x){return pids.indexOf(x.id)>=0});
  var p=G[0];
  if(!p)return;
- var D=G.length>1?mergeDesc(G,job.kind):{text:p.text||'',more:cleanMore(p.more),cond:p.cond||''};
+ var D=G.length>1?mergeDesc(G,job.kind):{text:showText(p,job.kind),more:cleanMore(p.more),cond:p.cond||''};
  /* 추가 설명 칸은 5개까지라, 넘치는 것은 잃지 않게 본문으로 옮긴다 */
  var txt0=[D.text].concat(D.more.slice(5)).filter(function(x){return x}).join('\n');
  var set=setOf(job.kind);
@@ -1744,7 +1809,7 @@ function renderPublic(tk){
     if(PH[p.id]){if(im.getAttribute('src')!==PH[p.id])im.src=PH[p.id]}else im.removeAttribute('src');
     im.alt=PH[p.id]?(p.part||'')+' '+STAGE[stOf(p)]:'사진을 불러오는 중…';
     m.querySelector('.vtxt').textContent=(mk?'다시 봐달라고 요청한 사진입니다.'+(mk.note?'\n내가 남긴 말: '+mk.note:'')+'\n\n':'')+
-     [p.text||''].concat(cleanMore(p.more)).filter(function(x){return x}).join('\n');
+     [showText(p,d.kind)].concat(cleanMore(p.more)).filter(function(x){return x}).join('\n');
     var a=m.querySelector('[data-ask]');
     a.textContent=mk?'요청 취소':'여기 다시 봐주세요';
     a.classList.toggle('on',!!mk);
