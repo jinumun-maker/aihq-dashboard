@@ -358,7 +358,7 @@ function persist(){
 /* 사진 원본은 공개 문서에 1장씩 (고객이 로그인 없이 봐야 하므로) */
 function phPut(id,data){
  if(!CLOUD||!fbDB)return Promise.resolve();
- return fbDB.collection('pubph').doc(id).set({data:data});
+ return hold(fbDB.collection('pubph').doc(id).set({data:data}));
 }
 function phGet(id){
  if(BLOB[id])return Promise.resolve(BLOB[id]);
@@ -391,7 +391,7 @@ function publish(job){
   }),
   updatedAt:new Date().toISOString()
  };
- return fbDB.collection('pub').doc(job.token).set(body);
+ return hold(fbDB.collection('pub').doc(job.token).set(body));
 }
 function unpublish(tk){
  if(!CLOUD||!fbDB)return Promise.resolve();
@@ -448,9 +448,9 @@ function markRead(tk){
 }
 function markWrite(tk,items){
  if(!fbDB)return Promise.reject(new Error('오프라인'));
- return fbDB.collection('pubmark').doc(tk).set({
+ return hold(fbDB.collection('pubmark').doc(tk).set({
   items:items.slice(0,30),updatedAt:new Date().toISOString()
- });
+ }));
 }
 function markClear(tk){
  if(!CLOUD||!fbDB)return Promise.resolve();
@@ -733,6 +733,7 @@ function markBadges(jobs){
 var openJob=null;
 
 function render(){
+ UPD.dirty=false;
  if(!S.me){renderLogin();return}
  var h='<header><div><h1>현장 기록</h1>'+
   '<div class="who">'+esc(S.me.name)+' · '+roleName(S.me.role)+(S.cloud?' · 실시간 공유 중':' · 이 기기에만 저장')+'</div></div>'+
@@ -1237,7 +1238,7 @@ function tagSheet(job,stage,files){
   var more=getMore();
   m.remove();
   toast('사진을 줄이는 중…');
-  Promise.all(files.map(compressPhoto)).then(function(datas){
+  hold(Promise.all(files.map(compressPhoto)).then(function(datas){
    var arr=datas.map(function(){
     return {id:uid('ph'),stage:stage,part:part,cond:cond,text:sentence(stage,part,cond,job.kind),more:more,at:today(),by:S.me.name};
    });
@@ -1248,12 +1249,12 @@ function tagSheet(job,stage,files){
     pushPub(job.id);
     /* 구글 드라이브에도 보관 */
     if(driveOn()){
-     arr.reduce(function(pr,p,i){
+     hold(arr.reduce(function(pr,p,i){
       return pr.then(function(){return driveSend(job,p,datas[i])});
-     },Promise.resolve()).then(function(){toast('드라이브에도 저장했어요.')});
+     },Promise.resolve())).then(function(){toast('드라이브에도 저장했어요.')});
     }
    });
-  }).catch(function(){toast('사진을 올리지 못했어요.')});
+  }).catch(function(){toast('사진을 올리지 못했어요.')}));
  };
 }
 
@@ -1655,6 +1656,89 @@ function renderLogin(){
  };
 }
 
+/* ---------------------------------------------------------
+   자동 업데이트 — 새 버전이 올라오면 화면을 스스로 다시 연다.
+   버전 번호 없이 화면 내용(style+script)을 서버 것과 비교하므로 따로 올릴 값이 없다.
+   사진을 올리거나 글을 쓰는 중, 창이 떠 있는 동안에는 바꾸지 않는다.
+   --------------------------------------------------------- */
+var UPD={at:0,act:Date.now(),need:'',pick:false,dirty:false,busy:0,idle:20000};
+/* 끝날 때까지 새로 열지 말아야 하는 일(업로드 등)을 감싼다 */
+function hold(p){
+ UPD.busy++;
+ function off(){UPD.busy--}
+ p.then(off,off);
+ return p;
+}
+function updSig(css,js){
+ var s=(css+'\n'+js).replace(/\r\n?/g,'\n'),h=5381,i;
+ for(i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;
+ return s.length+'-'+h;
+}
+function updCut(t,a,b,last){
+ var i=last?t.lastIndexOf(a):t.indexOf(a);
+ if(i<0)return null;
+ i+=a.length;
+ var j=t.indexOf(b,i);
+ return j<0?null:t.slice(i,j);
+}
+function updGet(k){try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch(e){return null}}
+function updSet(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function updBlocked(){
+ return UPD.busy>0||pendingLocal||UPD.dirty||UPD.pick||!!document.querySelector('.modal')||
+  document.hidden||(Date.now()-UPD.act)<UPD.idle;
+}
+function updTry(){
+ if(!UPD.need||updBlocked())return;
+ var tries=updGet('hj-tries')||{};
+ if((tries[UPD.need]||0)>=3){UPD.need='';return}
+ tries[UPD.need]=(tries[UPD.need]||0)+1;
+ /* 기억할 수 없는 브라우저에서는 되풀이될 수 있으니 열지 않는다 */
+ if(!updSet('hj-tries',tries)){UPD.need='';return}
+ updSet('hj-back',{job:openJob||''});
+ location.reload();
+}
+function updCheck(){
+ if(document.hidden||UPD.need||(Date.now()-UPD.at)<60000)return;
+ UPD.at=Date.now();
+ fetch(location.href.split('#')[0],{cache:'reload'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+  if(t.indexOf('</html>')<0)return;
+  var css=updCut(t,'<style>','</style>'),js=updCut(t,'<scr'+'ipt>','</scr'+'ipt>',true);
+  if(css===null||js===null||js.indexOf('function updCheck')<0)return;
+  var sig=updSig(css,js);
+  /* 이미 써 본 버전이면 무시 — 서버가 잠깐 옛 파일을 줄 때 왔다 갔다 하지 않게 */
+  if((updGet('hj-ran')||[]).indexOf(sig)>=0)return;
+  UPD.need=sig;updTry();
+ }).catch(function(){});
+}
+function updStart(js){
+ if(!/^https?:$/.test(location.protocol)||!window.fetch||!js)return;
+ var st=document.querySelector('style');
+ var me=updSig(st?st.textContent:'',js),ran=updGet('hj-ran')||[];
+ if(ran.indexOf(me)<0)ran.push(me);
+ if(!updSet('hj-ran',ran.slice(-20)))return;
+ /* 고객 화면은 보고 있는 도중에 바뀌지 않게 더 오래 기다린다 */
+ if(/[?&](v|c)=/.test(location.search))UPD.idle=180000;
+ ['touchstart','mousedown','keydown','scroll'].forEach(function(n){
+  window.addEventListener(n,function(){UPD.act=Date.now()},{passive:true,capture:true});
+ });
+ document.addEventListener('input',function(e){
+  if(e.target&&e.target.type!=='file'&&!(e.target.closest&&e.target.closest('.modal')))UPD.dirty=true;
+ },true);
+ /* 사진 고르는 동안(갤러리·카메라가 떠서 화면이 가려진 동안)은 새로 열지 않는다 */
+ document.addEventListener('click',function(e){if(e.target&&e.target.type==='file')UPD.pick=true},true);
+ document.addEventListener('change',function(e){
+  if(e.target&&e.target.type==='file'){UPD.act=Date.now();UPD.pick=false}
+ },true);
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden)return;
+  if(UPD.pick)setTimeout(function(){UPD.act=Date.now();UPD.pick=false},15000);
+  updCheck();updTry();
+ });
+ setTimeout(updCheck,15000);
+ setInterval(updCheck,300000);
+ setInterval(updTry,5000);
+}
+
 function start(){
  var q=location.search||'';
  var mt=q.match(/[?&]v=([a-z0-9]{10,40})/i);
@@ -1695,8 +1779,16 @@ function start(){
   S.token=tk;
   try{apply(snapOut(meOf(tk)))}catch(e){S.token=''}
  }
+ /* 자동 업데이트로 다시 열렸으면 보던 현장으로 돌아간다 */
+ var bk=updGet('hj-back');
+ if(bk){
+  updSet('hj-back',null);
+  if(S.me&&bk.job)openJob=bk.job;
+  toast('새 버전으로 바뀌었어요.');
+ }
  render();
 }
+updStart((document.currentScript||{}).textContent||'');
 start();
 </script>
 </body>
