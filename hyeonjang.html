@@ -49,26 +49,40 @@ input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph .x{position:absolute;top:3px;right:3px;border:0;background:rgba(17,24,39,.72);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:4px 7px;cursor:pointer}
 .ph .lb{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(17,24,39,.78));color:#fff;font-size:10.5px;font-weight:700;padding:10px 5px 4px}
-/* 고객 타임라인 */
-.tl{display:flex;flex-direction:column;gap:14px}
-.tl .blk{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--card)}
-.tl .hd{padding:11px 14px;font-size:13.5px;font-weight:800;border-bottom:1px solid var(--line)}
-.tl .hd.before{background:#FFF7ED;color:#B45309}
-.tl .hd.during{background:var(--soft);color:#1D4ED8}
-.tl .hd.after{background:var(--oksoft);color:#15803D}
-.tl .bd{padding:12px 14px}
-.tl figure{margin:0 0 14px}
-.tl figure:last-child{margin-bottom:0}
-.tl figure img{width:100%;border-radius:10px;display:block;background:#EEF1EF}
-.tl figcaption{white-space:pre-line;font-size:13.5px;color:#374151;margin-top:7px;line-height:1.6}
-.tl figcaption b{color:var(--ink)}
-.tl figcaption .mr{margin-top:3px}
-/* 같은 장소 사진 묶음 — 두 줄로 놓고, 누르면 크게 */
-.tl .grp{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-.tl .grp .cell{min-width:0}
-.tl .grp .cell img{cursor:pointer;min-height:70px}
-.tl .grp .cell:first-child:nth-last-child(odd),.tl .grp .cell.big{grid-column:1/-1}
-.tl .grp .askbtn{width:100%;padding:9px 6px}
+/* 고객 화면 — 장소별 전·후 비교 */
+.chips{position:sticky;top:0;z-index:20;display:flex;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--bg);margin:0 -12px 4px;padding:8px 12px}
+.chips{scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;font:inherit;font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:#374151;cursor:pointer;min-height:42px}
+.place{scroll-margin-top:66px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair.one{grid-template-columns:1fr}
+.shot{position:relative;display:block;width:100%;padding:0;border:0;border-radius:10px;overflow:hidden;background:#EEF1EF;cursor:pointer;font:inherit;aspect-ratio:1/1}
+.pair.one .shot{aspect-ratio:4/3}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.st{display:inline-block;font-size:12px;font-weight:800;padding:3px 9px;border-radius:7px}
+.st.before{background:#FFF7ED;color:#B45309}
+.st.during{background:var(--soft);color:#1D4ED8}
+.st.after{background:var(--oksoft);color:#15803D}
+.shot .st{position:absolute;left:7px;top:7px}
+.shot .mk{position:absolute;left:0;right:0;bottom:0;background:var(--warn);color:#fff;font-size:11.5px;font-weight:700;padding:4px 2px;text-align:center}
+.pdesc{white-space:pre-line;font-size:13.5px;color:#374151;margin-top:9px;line-height:1.6}
+.pdesc+.pdesc{margin-top:3px}
+.place .more{margin-top:11px;width:100%}
+.fold .sec{border-top:1px solid var(--line);margin-top:13px;padding-top:12px}
+.fold .grid{margin-top:8px}
+/* 사진 크게 보기 */
+.modal.view{background:#0B0F16;display:block;color:#fff}
+.view .vtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;gap:10px;height:60px;font-size:14px;font-weight:700}
+.view .vimg{position:absolute;left:0;right:0;top:60px;bottom:190px;display:flex;align-items:center;justify-content:center}
+.view .vimg img{max-width:100%;max-height:100%;display:block}
+.view .vbot{position:absolute;left:0;right:0;bottom:0;height:190px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px}
+.view .vtxt{flex:1;min-height:0;overflow:auto;font-size:13.5px;line-height:1.6;white-space:pre-line}
+.view .vbtn{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.view .vbtn[disabled]{opacity:.3}
+.view .vrow{display:flex;gap:8px}
+.view .vrow .ask{flex:1}
+.view .ask.on{background:var(--warn);border-color:var(--warn)}
 /* 추가 설명 칸 */
 .morerow{display:flex;gap:7px;align-items:flex-start;margin-bottom:7px}
 .morerow textarea{flex:1;min-width:0}
@@ -86,6 +100,13 @@ input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(
 .item{border:1px solid var(--line);border-radius:11px;padding:12px 13px}
 .linkbox{background:#F9FAFB;border:1px dashed #C9CFD6;border-radius:10px;padding:11px 12px;font-size:12.5px;word-break:break-all;color:#374151}
 .hidden{display:none!important}
+/* 직원 화면 — 접어두는 단계 */
+.foldhd{font:inherit;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left}
+.foldhd .st{font-size:14px;padding:5px 11px}
+.foldhd .n{font-size:14px;font-weight:700}
+.foldhd .pl{flex:1;min-width:0;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foldhd .op{flex:none;font-size:13px;font-weight:700;color:var(--main)}
+.foldbd{margin-top:12px}
 /* 고객 요청 */
 .askbtn{font:inherit;font-size:12.5px;font-weight:700;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:#374151;cursor:pointer;min-height:40px}
 .askbtn.on{background:var(--warnbg);border-color:var(--warn);color:#B45309}
@@ -660,6 +681,45 @@ var API={
   j.pubOn=!!on;
   return snapOut(u);
  },
+ /* 현장 초기화 — 바로 없애지 않고 trash에 하루 두어 되돌릴 수 있게 한다. stage가 비면 전부 */
+ apiResetPhotos:function(t,id,stage){
+  var u=meOf(t);
+  var j=DB.jobs.filter(function(x){return x.id===id})[0];
+  if(!j)err('현장을 찾을 수 없어요.');
+  if(!ownJob(u,j))err('담당 현장이 아니에요.');
+  var out=(j.photos||[]).filter(function(p){return !stage||stageOf(p)===stage});
+  if(!out.length)err('비울 사진이 없어요.');
+  var ids=out.map(function(p){return p.id}),old=j.trash||{};
+  j.photos=(j.photos||[]).filter(function(p){return ids.indexOf(p.id)<0});
+  j.trash={photos:(old.photos||[]).concat(out),at:Date.now(),
+   cover:ids.indexOf(j.cover)>=0?j.cover:(old.cover||''),status:old.status||''};
+  if(ids.indexOf(j.cover)>=0)j.cover='';
+  if(!j.photos.length&&j.status!=='예정'){j.trash.status=j.status;j.status='예정'}
+  return snapOut(u);
+ },
+ apiUndoReset:function(t,id){
+  var u=meOf(t);
+  var j=DB.jobs.filter(function(x){return x.id===id})[0];
+  if(!j||!j.trash)err('되돌릴 사진이 없어요.');
+  if(!ownJob(u,j))err('담당 현장이 아니에요.');
+  var tr=j.trash,L=(tr.photos||[]).concat(j.photos||[]);
+  if(L.length>60)err('사진은 현장당 60장까지라 되돌릴 수 없어요. 새로 올린 사진을 먼저 줄여주세요.');
+  /* 비운 뒤에 직접 바꾼 상태·대표 사진은 그대로 둔다 */
+  if(tr.status&&(j.status==='예정'||(j.status==='진행'&&(j.photos||[]).length)))j.status=tr.status;
+  if(tr.cover&&!j.cover)j.cover=tr.cover;
+  j.photos=L;
+  delete j.trash;
+  return snapOut(u);
+ },
+ /* 하루 지난 것만 비운다 */
+ apiDropTrash:function(t,id){
+  var u=meOf(t);
+  var j=DB.jobs.filter(function(x){return x.id===id})[0];
+  if(!j||!ownJob(u,j)||!trashOld(j))return {ids:[],snap:null};
+  var ids=(j.trash.photos||[]).map(function(p){return p.id});
+  delete j.trash;
+  return {ids:ids,snap:snapOut(u)};
+ },
  apiSetCover:function(t,id,pid){
   var u=meOf(t);
   var j=DB.jobs.filter(function(x){return x.id===id})[0];
@@ -746,7 +806,9 @@ function daysSince(d){
 function markBadges(jobs){
  (jobs||[]).filter(function(j){return j.pubOn&&j.token}).slice(0,12).forEach(function(j){
   markRead(j.token).then(function(L){
-   if(!L||!L.length)return;
+   var gone=((j.trash&&j.trash.photos)||[]).map(function(p){return p.id});
+   L=(L||[]).filter(function(m){return gone.indexOf(m.photoId)<0});
+   if(!L.length)return;
    var el=$('mb_'+j.id);
    if(el)el.innerHTML=' <span class="pill p-miss">고객 요청 '+L.length+'</span>';
   });
@@ -757,6 +819,7 @@ function markBadges(jobs){
    화면 — 팀장
    ========================================================= */
 var openJob=null;
+var openStage='';   /* 펼쳐 둔 단계 '현장id|단계' — 한 번에 하나만 펼친다 */
 
 function render(){
  UPD.dirty=false;
@@ -1047,9 +1110,13 @@ function viewJob(id){
  /* 단계별 사진 */
  ['before','during','after'].forEach(function(s){
   var L=by[s];
-  h+='<div class="card"><h2>'+STAGE[s]+' <span class="tiny" style="font-weight:600">'+L.length+'장</span></h2>';
-  if(!L.length)h+='<p class="muted">아직 없어요.</p>';
-  else h+='<div class="grid">'+L.map(function(p){
+  var on=openStage===j.id+'|'+s;
+  h+='<div class="card" data-sg="'+s+'" style="padding:10px 16px">'+
+   '<button class="foldhd" data-fs="'+s+'" aria-expanded="'+on+'"'+(L.length?'':' disabled')+'><span class="st '+s+'">'+STAGE[s]+'</span>'+
+   '<span class="n">'+L.length+'장</span><span class="pl">'+(L.length?esc(placeGroups(L).map(function(G){return G[0].part||'부위 미지정'}).join(' · ')):'아직 없어요')+'</span>'+
+   (L.length?'<span class="op">'+(on?'접기':'펼치기')+'</span>':'')+'</button>'+
+   '<div class="foldbd'+(on&&L.length?'':' hidden')+'">';
+  if(L.length)h+='<div class="grid">'+L.map(function(p){
    return '<div class="ph" data-p="'+p.id+'" data-one="'+p.id+'" style="cursor:pointer"><img alt="'+esc(p.text||STAGE[s])+'" src="'+(BLOB[p.id]||'')+'">'+
     '<button class="x" data-del="'+p.id+'">×</button>'+
     '<span class="lb">'+(j.cover===p.id?'★ 대표 · ':'')+esc(p.part||'부위 미지정')+'</span></div>';
@@ -1062,7 +1129,7 @@ function viewJob(id){
     '<p style="font-size:13.5px;margin-top:6px;white-space:pre-line">'+esc(d.text||'(설명 없음)')+'</p>'+
     d.more.map(function(x){return '<p style="font-size:13.5px;margin-top:3px">'+esc(x)+'</p>'}).join('')+'</div>';
   }).join('')+'</div>';
-  h+='</div>';
+  h+='</div></div>';
  });
 
  /* 고객 링크 */
@@ -1084,7 +1151,13 @@ function viewJob(id){
     '<button class="btn sm" id="bOn">고객 공개 켜기</button>')+
   '</div>';
 
- if(isAdmin())h+='<div class="card"><button class="btn ghost sm danger" id="bDel">이 현장 지우기</button></div>';
+ var tr=(j.trash&&!trashOld(j)&&j.trash.photos)||[];
+ if(tr.length)h+='<div class="card" style="border-color:var(--warn)"><p style="font-size:13.5px;margin-bottom:10px">비운 사진 '+tr.length+'장이 있습니다. 하루 안에는 되돌릴 수 있어요.</p>'+
+  '<button class="btn sm" id="bUndo">되돌리기</button></div>';
+ if(ph.length||isAdmin())h+='<div class="card"><div class="row">'+
+  (ph.length?'<button class="btn ghost sm danger" id="bReset">이 현장 초기화</button>':'')+
+  (isAdmin()?'<button class="btn ghost sm danger" id="bDel">이 현장 지우기</button>':'')+'</div>'+
+  (ph.length?'<p class="tiny" style="margin-top:9px">초기화는 사진과 설명만 비웁니다.'+(isAdmin()?' 지우기는 현장까지 없앱니다.':'')+'</p>':'')+'</div>';
 
  $('body').innerHTML=h;
  loadThumbs(ph);
@@ -1121,6 +1194,21 @@ function viewJob(id){
  [].forEach.call(document.querySelectorAll('[data-ed]'),function(b){
   b.onclick=function(){editPhoto(j,b.dataset.ed.split(','))};
  });
+ [].forEach.call(document.querySelectorAll('[data-fs]'),function(b){
+  b.onclick=function(){
+   var k=j.id+'|'+b.dataset.fs;
+   openStage=openStage===k?'':k;
+   /* 화면을 새로 그리지 않고 접고 편다 — 고르던 단계와 고객 요청이 그대로 남게 */
+   [].forEach.call(document.querySelectorAll('[data-fs]'),function(x){
+    var on=openStage===j.id+'|'+x.dataset.fs,op=x.querySelector('.op');
+    x.setAttribute('aria-expanded',on);
+    x.nextSibling.classList.toggle('hidden',!on);
+    if(op)op.textContent=on?'접기':'펼치기';
+   });
+   /* 위 단계가 접히면서 누른 자리가 화면 밖으로 밀리지 않게 */
+   if(b.getBoundingClientRect().top<0)b.parentNode.scrollIntoView();
+  };
+ });
  [].forEach.call(document.querySelectorAll('[data-one]'),function(b){
   b.onclick=function(){photoMenu(j,b.dataset.one)};
  });
@@ -1153,9 +1241,13 @@ function viewJob(id){
    }).catch(function(e){toast(e.message)});
   });
  };
+ if($('bReset'))$('bReset').onclick=function(){resetSheet(j)};
+ if($('bUndo'))$('bUndo').onclick=function(){
+  send('apiUndoReset',[S.token,j.id]).then(function(d){if(d){toast('되돌렸어요.');pushPub(j.id)}});
+ };
  if($('bDel'))$('bDel').onclick=function(){
   ask('이 현장을 지울까요?\n사진과 고객 링크도 함께 사라집니다.','삭제',function(){
-   var tk=j.token,ids=(j.photos||[]).map(function(p){return p.id});
+   var tk=j.token,ids=(j.photos||[]).concat((j.trash&&j.trash.photos)||[]).map(function(p){return p.id});
    dropKey(j);
    send('apiDeleteJob',[S.token,j.id]).then(function(){
     unpublish(tk);ids.forEach(phDel);openJob=null;render();
@@ -1164,11 +1256,60 @@ function viewJob(id){
  };
 }
 
+function stageOf(p){return p.stage==='during'||p.stage==='after'?p.stage:'before'}
+function trashOld(j){return !!(j.trash&&Date.now()-(j.trash.at||0)>86400000)}
+/* 어느 단계를 비울지 고르는 창 */
+function resetSheet(j){
+ var ph=j.photos||[],pick='';
+ function cnt(s){return ph.filter(function(p){return !s||stageOf(p)===s}).length}
+ var opts=[['','전부']].concat(['before','during','after'].map(function(s){return [s,STAGE[s]]})).filter(function(o){return cnt(o[0])});
+ var m=modal('<h2>이 현장 초기화</h2>'+
+  '<div class="field"><label>무엇을 비울까요?</label><div class="tags">'+opts.map(function(o){
+   return '<button data-v="'+o[0]+'"'+(o[0]===''?' class="on"':'')+'>'+o[1]+' '+cnt(o[0])+'장</button>';
+  }).join('')+'</div></div>'+
+  '<p class="muted" style="margin-bottom:14px">사진과 설명을 비웁니다. 고객 이름·주소·링크는 그대로 남습니다.<br>하루 안에는 되돌릴 수 있고, 그 뒤에는 완전히 지워집니다.'+
+   (driveOn()?'<br>구글 드라이브에 보관된 사진은 지워지지 않습니다.':'')+'</p>'+
+  '<div class="row sp"><button class="btn ghost sm" data-n>취소</button><button class="btn sm danger" data-y></button></div>');
+ function draw(){m.querySelector('[data-y]').textContent=cnt(pick)+'장 비우기'}
+ [].forEach.call(m.querySelectorAll('.tags button'),function(b){
+  b.onclick=function(){
+   [].forEach.call(m.querySelectorAll('.tags button'),function(x){x.classList.remove('on')});
+   b.classList.add('on');pick=b.dataset.v;draw();
+  };
+ });
+ m.querySelector('[data-n]').onclick=function(){m.remove()};
+ m.querySelector('[data-y]').onclick=function(){
+  var n=cnt(pick);
+  m.remove();
+  send('apiResetPhotos',[S.token,j.id,pick],n+'장을 비웠어요.').then(function(){pushPub(j.id)});
+ };
+ draw();
+}
+/* 하루 지난 초기화 사진을 서버에서도 지운다 */
+function sweepTrash(){
+ if(!CLOUD||!S.me)return;
+ (S.jobs||[]).filter(trashOld).forEach(function(j){
+  call('apiDropTrash',[S.token,j.id]).then(function(d){
+   if(!d.ids.length)return;
+   apply(d.snap);
+   d.ids.forEach(phDel);
+   markRead(j.token).then(function(L){
+    var keep=(L||[]).filter(function(m){return d.ids.indexOf(m.photoId)<0});
+    if(!L||keep.length===L.length)return;
+    return keep.length?markWrite(j.token,keep):markClear(j.token);
+   }).catch(function(){});
+  }).catch(function(){});
+ });
+}
+
 /* 고객이 남긴 요청을 팀장 화면에 띄운다 */
 function loadMarks(job){
  markRead(job.token).then(function(L){
   var box=$('mkBox');
-  if(!box||!L||!L.length)return;
+  /* 초기화로 비운 사진의 요청은 숨긴다 (되돌리면 다시 보인다) */
+  var gone=((job.trash&&job.trash.photos)||[]).map(function(p){return p.id});
+  L=(L||[]).filter(function(m){return gone.indexOf(m.photoId)<0});
+  if(!box||!L.length)return;
   var ph=job.photos||[];
   box.innerHTML='<div class="card" style="border-color:var(--warn)">'+
    '<h2 style="color:#B45309">고객 요청 '+L.length+'건</h2>'+
@@ -1462,8 +1603,36 @@ function renderPublic(tk){
   var d=s.data()||{},c=d.company||{};
   var items=d.items||[];
   function markOf(pid){return marks.filter(function(m){return m.photoId===pid})[0]}
-  var by={before:[],during:[],after:[]};
-  items.forEach(function(p){(by[p.stage]||by.before).push(p)});
+  /* 장소별로 묶는다. 부위를 고른 순서가 달라도 같은 장소로 보고, 부위가 없는 사진은 맨 끝에 모은다 */
+  var STS=['before','during','after'],places=[],at={},none=null;
+  function stOf(p){return STS.indexOf(p.stage)<0?'before':p.stage}
+  items.forEach(function(p){
+   var k='p|'+tagList(p.part).sort().join('|'),P=at[k];
+   if(!P){
+    P=at[k]={name:p.part||'그 밖의 사진',by:{before:[],during:[],after:[]}};
+    if(p.part)places.push(P); else none=P;
+   }
+   P.by[stOf(p)].push(p);
+  });
+  if(none)places.push(none);
+  var order=[];   /* 크게 보기에서 넘기는 순서 */
+  places.forEach(function(P){
+   var has=STS.filter(function(st){return P.by[st].length});
+   P.last=has[has.length-1];
+   /* 가장 처음 단계와 가장 나중 단계에서 한 장씩. 대표 사진이 있으면 그 사진을 쓴다 */
+   P.show=(has.length>1?[has[0],P.last]:[P.last]).map(function(st){
+    return P.by[st].filter(function(p){return p.id===d.cover})[0]||P.by[st][0];
+   });
+   STS.forEach(function(st){order=order.concat(P.by[st])});
+  });
+  function descHTML(G){
+   var D=mergeDesc(G,d.kind);
+   return (D.text?[D.text]:[]).concat(D.more).map(function(x){return '<p class="pdesc">'+esc(x)+'</p>'}).join('');
+  }
+  function shot(p,label){
+   return '<button class="shot" data-q="'+esc(p.id)+'"><img alt="'+esc((p.part||'')+' '+STAGE[stOf(p)])+'">'+
+    (label?'<span class="st '+stOf(p)+'">'+STAGE[stOf(p)]+'</span>':'')+'<span class="mk hidden">다시 봐달라고 요청함</span></button>';
+  }
 
   var h='<header><div><h1>'+esc(c.name||'작업 현황')+'</h1>'+
    '<div class="who">'+esc(d.cust||'')+(d.kind?' · '+esc(d.kind):'')+'</div></div></header>';
@@ -1483,34 +1652,31 @@ function renderPublic(tk){
   if(!items.length){
    h+='<div class="card"><p class="muted">작업이 시작되면 사진이 올라옵니다. 잠시만 기다려 주세요.</p></div>';
   }else{
-   h+='<div class="tl">';
-   ['before','during','after'].forEach(function(st){
-    var L=by[st];
-    if(!L.length)return;
-    h+='<div class="blk"><div class="hd '+st+'">'+STAGE[st]+' · '+L.length+'장</div><div class="bd">'+
-     placeGroups(L).map(function(G){
-      /* 같은 장소 사진은 묶고 설명은 한 번만. 「다시 봐주세요」는 사진마다 남긴다 */
-      var D=mergeDesc(G,d.kind),one=G.length===1;
-      var cap='<figcaption>'+esc(D.text||G[0].part||'')+
-       D.more.map(function(x){return '<div class="mr">'+esc(x)+'</div>'}).join('')+'</figcaption>';
-      return '<figure>'+(one?'':'<div class="grp">')+G.map(function(p){
-       var mk=markOf(p.id);
-       return '<div class="cell" data-q="'+esc(p.id)+'">'+
-        (mk?'<span class="mkbadge">다시 봐달라고 요청함</span>':'')+
-        '<img alt="'+esc(p.text||STAGE[st])+'" loading="lazy">'+
-        (one?cap:'')+
-        (mk&&mk.note?'<div class="mknote">내가 남긴 말: '+esc(mk.note)+'</div>':'')+
-        '<div style="margin-top:8px"><button class="askbtn'+(mk?' on':'')+'" data-ask="'+esc(p.id)+'">'+
-         (mk?'요청 취소':'여기 다시 봐주세요')+'</button></div></div>';
-      }).join('')+(one?'':'</div>'+cap)+'</figure>';
-     }).join('')+'</div></div>';
-   });
-   h+='</div>';
+   if(places.length>1)h+='<div class="chips">'+places.map(function(P,i){
+    return '<button data-go="'+i+'">'+esc(P.name)+'</button>';
+   }).join('')+'</div>';
+   h+='<p class="tiny" style="margin:2px 2px 9px">사진을 누르면 크게 보이고, 다시 봐드렸으면 하는 곳도 알려주실 수 있어요.</p>';
+   h+=places.map(function(P,i){
+    /* 접힌 자리 — 앞에 안 나온 사진과 설명을 단계별로 빠짐없이 담는다 */
+    var rest=0,fold=STS.map(function(st){
+     var L=P.by[st].filter(function(p){return P.show.indexOf(p)<0});
+     var t=st===P.last?'':descHTML(P.by[st]);
+     rest+=L.length;
+     if(!L.length&&!t)return '';
+     return '<div class="sec"><span class="st '+st+'">'+STAGE[st]+'</span>'+t+
+      (L.length?'<div class="grid">'+L.map(function(p){return shot(p,false)}).join('')+'</div>':'')+'</div>';
+    }).join('');
+    return '<div class="card place" id="pl'+i+'"><h2>'+esc(P.name)+'</h2>'+
+     '<div class="pair'+(P.show.length===1?' one':'')+'">'+P.show.map(function(p){return shot(p,true)}).join('')+'</div>'+
+     descHTML(P.by[P.last])+
+     (fold?'<button class="btn ghost sm more" data-more="'+i+'" data-t="'+(rest?'사진 '+rest+'장 더 보기':'작업 설명 더 보기')+'"></button>'+
+      '<div class="fold hidden" id="fd'+i+'">'+fold+'</div>':'')+'</div>';
+   }).join('');
 
    h+='<div class="card" style="margin-top:12px"><div class="row">'+
     '<button class="btn sm" id="pSaveAll">사진 전부 저장</button>'+
     '<button class="btn ghost sm" id="pShare">공유하기</button></div>'+
-    '<p class="tiny" style="margin-top:8px">아이폰에서는 사진을 길게 눌러 저장해 주세요.</p></div>';
+    '<p class="tiny" style="margin-top:8px">아이폰에서는 사진을 크게 연 뒤 길게 눌러 저장해 주세요.</p></div>';
   }
 
   var ex=d.extras||[];
@@ -1532,12 +1698,96 @@ function renderPublic(tk){
    '</div></div>';
 
   $('app').innerHTML=h;
-  /* 묶음 사진은 누르면 크게, 다시 누르면 원래대로 */
-  [].forEach.call(document.querySelectorAll('.grp .cell img'),function(im){
-   im.onclick=function(){im.parentNode.classList.toggle('big')};
+  var PH={},view=null;
+  /* 요청 표시만 고친다 — 화면을 다시 그리면 보던 자리를 잃는다 */
+  function drawMarks(){
+   [].forEach.call(document.querySelectorAll('.shot'),function(b){
+    b.querySelector('.mk').classList.toggle('hidden',!markOf(b.dataset.q));
+   });
+   [].forEach.call(document.querySelectorAll('[data-more]'),function(b){
+    var f=$('fd'+b.dataset.more),shut=f.classList.contains('hidden');
+    b.textContent=shut?b.dataset.t+(f.querySelector('.mk:not(.hidden)')?' · 요청한 사진 있음':''):'접기';
+   });
+   if(view)view.draw();
+  }
+  [].forEach.call(document.querySelectorAll('[data-more]'),function(b){
+   b.onclick=function(){
+    var f=$('fd'+b.dataset.more);
+    f.classList.toggle('hidden');drawMarks();
+    /* 접었을 때 엉뚱한 자리에 남지 않게 */
+    if(f.classList.contains('hidden')&&$('pl'+b.dataset.more).getBoundingClientRect().top<0)$('pl'+b.dataset.more).scrollIntoView();
+   };
+  });
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){
+   b.onclick=function(){$('pl'+b.dataset.go).scrollIntoView()};
+  });
+  [].forEach.call(document.querySelectorAll('.shot'),function(b){
+   b.onclick=function(){openView(b.dataset.q)};
   });
 
-  var PH={};
+  /* 사진 크게 보기 — 옆으로 밀거나 버튼으로 넘긴다. 폰의 뒤로 가기는 이 창만 닫는다 */
+  function openView(pid){
+   if(view)return;
+   var i=0,x0=null,y0=0,pushed=false;
+   order.forEach(function(p,n){if(p.id===pid)i=n});
+   var m=document.createElement('div');
+   m.className='modal view';
+   m.innerHTML='<div class="vtop"><span data-h></span><button class="vbtn" data-x>닫기</button></div>'+
+    '<div class="vimg"><img alt=""></div>'+
+    '<div class="vbot"><div class="vtxt"></div><div class="vrow"><button class="vbtn" data-pv>이전</button>'+
+    '<button class="vbtn ask" data-ask></button><button class="vbtn" data-nx>다음</button></div></div>';
+   document.body.appendChild(m);
+   document.body.style.overflow='hidden';
+   function draw(){
+    var p=order[i],mk=markOf(p.id),im=m.querySelector('img');
+    m.querySelector('[data-h]').textContent=(p.part||'그 밖의 사진')+' · '+STAGE[stOf(p)]+' ('+(i+1)+'/'+order.length+')';
+    if(PH[p.id]){if(im.getAttribute('src')!==PH[p.id])im.src=PH[p.id]}else im.removeAttribute('src');
+    im.alt=PH[p.id]?(p.part||'')+' '+STAGE[stOf(p)]:'사진을 불러오는 중…';
+    m.querySelector('.vtxt').textContent=(mk?'다시 봐달라고 요청한 사진입니다.'+(mk.note?'\n내가 남긴 말: '+mk.note:'')+'\n\n':'')+
+     [p.text||''].concat(cleanMore(p.more)).filter(function(x){return x}).join('\n');
+    var a=m.querySelector('[data-ask]');
+    a.textContent=mk?'요청 취소':'여기 다시 봐주세요';
+    a.classList.toggle('on',!!mk);
+    m.querySelector('[data-pv]').disabled=i===0;
+    m.querySelector('[data-nx]').disabled=i===order.length-1;
+   }
+   function go(n){if(i+n<0||i+n>=order.length)return;i+=n;m.querySelector('.vtxt').scrollTop=0;draw()}
+   function shut(){
+    if(!view)return;
+    view=null;m.remove();document.body.style.overflow='';
+    window.removeEventListener('popstate',shut);
+    document.removeEventListener('keydown',key);
+   }
+   function key(e){
+    if(document.querySelectorAll('.modal').length>1)return;
+    if(e.key==='ArrowLeft')go(-1);
+    if(e.key==='ArrowRight')go(1);
+    if(e.key==='Escape')close();
+   }
+   function close(){if(pushed)history.back(); else shut()}
+   m.querySelector('[data-x]').onclick=close;
+   m.querySelector('[data-pv]').onclick=function(){go(-1)};
+   m.querySelector('[data-nx]').onclick=function(){go(1)};
+   m.querySelector('[data-ask]').onclick=function(){askAgain(order[i].id)};
+   var box=m.querySelector('.vimg');
+   box.addEventListener('touchstart',function(e){
+    x0=e.touches.length===1?e.touches[0].clientX:null;y0=e.touches[0].clientY;
+   },{passive:true});
+   box.addEventListener('touchend',function(e){
+    if(x0===null||e.touches.length)return;
+    var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
+    x0=null;
+    /* 손가락으로 확대해 둔 상태에서는 넘기지 않는다 */
+    if(window.visualViewport&&window.visualViewport.scale>1.05)return;
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)go(dx<0?1:-1);
+   },{passive:true});
+   document.addEventListener('keydown',key);
+   window.addEventListener('popstate',shut);
+   try{history.pushState({hjView:1},'');pushed=true}catch(e){}
+   view={draw:draw};
+   draw();
+  }
+
   items.forEach(function(p){
    fbDB.collection('pubph').doc(p.id).get().then(function(ps){
     if(!ps.exists)return;
@@ -1546,6 +1796,7 @@ function renderPublic(tk){
     var el=document.querySelector('[data-q="'+p.id+'"] img');
     if(el&&data)el.src=data;
     if(d.cover===p.id&&$('covimg')&&data)$('covimg').src=data;
+    if(view)view.draw();
    }).catch(function(){});
   });
   if(d.cover&&!items.some(function(p){return p.id===d.cover})){
@@ -1555,17 +1806,17 @@ function renderPublic(tk){
   }
 
   /* 「여기 다시 봐주세요」 */
-  [].forEach.call(document.querySelectorAll('[data-ask]'),function(b){
-   b.onclick=function(){
-    var pid=b.dataset.ask,cur=markOf(pid);
-    if(cur){
-     ask('이 사진 요청을 취소할까요?','취소',function(){
-      marks=marks.filter(function(m){return m.photoId!==pid});
-      markWrite(tk,marks).then(function(){toast('취소했어요.');renderPublic(tk)})
-       .catch(function(){toast('지금은 저장되지 않았어요. 잠시 뒤 다시 해주세요.')});
-     });
-     return;
-    }
+  function askAgain(pid){
+   var cur=markOf(pid);
+   if(cur){
+    ask('이 사진 요청을 취소할까요?','요청 취소',function(){
+     var old=marks;
+     marks=marks.filter(function(m){return m.photoId!==pid});
+     markWrite(tk,marks).then(function(){toast('취소했어요.');drawMarks()})
+      .catch(function(){marks=old;toast('지금은 저장되지 않았어요. 잠시 뒤 다시 해주세요.')});
+    });
+    return;
+   }
     if(marks.length>=30){toast('요청은 30건까지예요.');return}
     var m=modal('<h2>여기 다시 봐주세요</h2>'+
      '<p class="muted" style="margin-bottom:12px">담당 팀장에게 이 사진과 함께 전달됩니다.</p>'+
@@ -1578,14 +1829,14 @@ function renderPublic(tk){
      m.remove();
      marks=marks.concat([{photoId:pid,note:note,at:new Date().toISOString()}]);
      markWrite(tk,marks).then(function(){
-      toast('전달했어요. 담당자가 확인합니다.');renderPublic(tk);
+      toast('전달했어요. 담당자가 확인합니다.');drawMarks();
      }).catch(function(){
       marks=marks.filter(function(x){return x.photoId!==pid});
       toast('지금은 전달되지 않았어요. 잠시 뒤 다시 해주세요.');
      });
     };
-   };
-  });
+  }
+  drawMarks();
 
   /* 사진 전부 저장 */
   if($('pSaveAll'))$('pSaveAll').onclick=function(){
@@ -1805,6 +2056,7 @@ function start(){
      localSave(DB);
      if(S.token){try{apply(snapOut(meOf(S.token)))}catch(e){}}
      render();
+     sweepTrash();
     },function(e){console.error(e);CLOUD=false;render()});
     render();
    }).catch(function(e){console.error(e);CLOUD=false;render()});
