@@ -1577,8 +1577,8 @@ function start(){
 
  try{
   if(window.firebase&&firebase.initializeApp){
-   if(!firebase.apps.length)firebase.initializeApp(cfg);
-   fbDB=firebase.firestore();
+   var _hjApp = firebase.apps.filter(function(a){return a.name==='hyeonjang';})[0] || firebase.initializeApp(cfg,'hyeonjang');  // 전용 앱 — 대시보드(index.html) 로그인과 안 섞이게(소이로 안 바뀌게)
+   fbDB=_hjApp.firestore();
   }
  }catch(e){console.error(e)}
 
@@ -1590,7 +1590,7 @@ function start(){
  DB=normalize(localLoad()||blank());
  try{
   if(fbDB){
-   firebase.auth().signInAnonymously().then(function(){
+   _hjApp.auth().signInAnonymously().then(function(){
     CLOUD=true;
     fbDB.collection('app').doc(DOC).onSnapshot(function(snap){
      if(pendingLocal)return;
