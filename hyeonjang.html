@@ -62,6 +62,16 @@ input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(
 .tl figure img{width:100%;border-radius:10px;display:block;background:#EEF1EF}
 .tl figcaption{font-size:13.5px;color:#374151;margin-top:7px;line-height:1.6}
 .tl figcaption b{color:var(--ink)}
+.tl figcaption .mr{margin-top:3px}
+/* 설명이 같은 사진 묶음 — 두 줄로 놓고, 누르면 크게 */
+.tl .grp{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.tl .grp .cell{min-width:0}
+.tl .grp .cell img{cursor:pointer;min-height:70px}
+.tl .grp .cell:first-child:nth-last-child(odd),.tl .grp .cell.big{grid-column:1/-1}
+.tl .grp .askbtn{width:100%;padding:9px 6px}
+/* 추가 설명 칸 */
+.morerow{display:flex;gap:7px;align-items:flex-start;margin-bottom:7px}
+.morerow textarea{flex:1;min-width:0}
 .steps{display:flex;gap:4px;margin:12px 0 4px}
 .steps div{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:7px 2px;border-radius:7px;background:#F3F4F6;color:#9CA3AF}
 .steps div.on{background:var(--main);color:#fff}
@@ -226,8 +236,33 @@ function setOf(kind){
  if(kind==='줄눈')return '줄눈';
  return '청소';
 }
+/* 부위·상태를 여러 개 고르면 「주방, 후드」처럼 이어서 저장한다 */
+function tagList(s){return String(s||'').split(', ').filter(function(x){return x})}
+/* 상태를 둘 이상 골랐을 때 */
+function sentenceMany(stage,part,L){
+ var all=L.join(', '),last=L[L.length-1];
+ function plan(){
+  return L.map(function(c){
+   return c+josa(c,'은','는')+' '+(FIX[c]||'제거');
+  }).join('하고, ');
+ }
+ if(stage==='before')return part+'에 '+all+josa(last,'이','가')+' 남아 있는 상태입니다. '+plan()+'하겠습니다.';
+ if(stage==='during')return part+' '+plan()+'하고 있습니다.';
+ /* 완료 — 처리 방법이 같은 것끼리 한 문장으로 */
+ var ks=[],by={};
+ L.forEach(function(c){
+  var k=DONE[c]||'제거했습니다.';
+  if(!by[k]){by[k]=[];ks.push(k)}
+  by[k].push(c);
+ });
+ return part+'의 '+ks.map(function(k){
+  return by[k].join(', ')+josa(by[k][by[k].length-1],'을','를')+' '+k;
+ }).join(' ');
+}
 function sentence(stage,part,cond,kind){
  if(!part)return '';
+ var many=tagList(cond);
+ if(many.length>1)return sentenceMany(stage,part,many);
  var fix=FIX[cond]||'';
  if(stage==='before'){
   if(!cond)return part+' 작업 전 상태입니다.';
@@ -241,6 +276,45 @@ function sentence(stage,part,cond,kind){
  return part+'의 '+cond+josa(cond,'을','를')+' '+(DONE[cond]||'제거했습니다.');
 }
 var STAGE={before:'작업 전',during:'작업 중',after:'작업 후'};
+/* 추가 설명 — 빈 칸은 버리고 5개까지 */
+function cleanMore(L){
+ return (Array.isArray(L)?L:[]).map(function(x){return String(x||'').trim().slice(0,160)})
+  .filter(function(x){return x}).slice(0,5);
+}
+/* 단계와 설명(추가 설명 포함)이 모두 같으면 한 묶음 */
+function capKey(p){return JSON.stringify([p.stage||'',p.text||p.part||'',cleanMore(p.more)])}
+/* 버튼 여러 개 고르기 — 고른 것을 「가, 나」로 돌려준다 */
+function multiPick(m,box,cb){
+ [].forEach.call(m.querySelectorAll(box+' button'),function(b){
+  b.onclick=function(){
+   b.classList.toggle('on');
+   cb([].map.call(m.querySelectorAll(box+' button.on'),function(x){return x.dataset.v}).join(', '));
+  };
+ });
+}
+/* 「＋ 설명 추가」 칸. 돌려주는 함수를 부르면 적힌 내용이 나온다 */
+function moreBox(m,box,init,cb){
+ var el=m.querySelector(box);
+ el.innerHTML='<div class="mrows"></div><button type="button" class="btn ghost sm" data-madd>＋ 설명 추가</button>';
+ var rows=el.querySelector('.mrows'),add=el.querySelector('[data-madd]');
+ function get(){return cleanMore([].map.call(rows.querySelectorAll('textarea'),function(t){return t.value}))}
+ function sync(){add.style.display=rows.children.length>=5?'none':'';if(cb)cb()}
+ function row(v,focus){
+  var r=document.createElement('div');r.className='morerow';
+  r.innerHTML='<textarea rows="2" maxlength="160" placeholder="예) 후드 필터는 분해해서 따로 세척했습니다."></textarea>'+
+   '<button type="button" class="btn ghost sm" aria-label="이 설명 빼기">×</button>';
+  var t=r.querySelector('textarea');
+  t.value=v||'';
+  t.oninput=function(){if(cb)cb()};
+  r.querySelector('button').onclick=function(){r.remove();sync()};
+  rows.appendChild(r);
+  if(focus)t.focus();
+ }
+ cleanMore(init).forEach(function(v){row(v)});
+ add.onclick=function(){row('',true);sync()};
+ add.style.display=rows.children.length>=5?'none':'';
+ return get;
+}
 
 /* =========================================================
    저장 계층
@@ -313,7 +387,7 @@ function publish(job){
   /* 0이면 기한 없음 — couponUntil을 비워 계속 보이게 합니다 */
   couponUntil:(c.coupon&&job.date&&c.couponDays!==0)?plusDays(job.date,(+c.couponDays||7)):'',
   items:(job.photos||[]).map(function(p){
-   return {id:p.id,stage:p.stage,part:p.part,cond:p.cond,text:p.text,at:p.at};
+   return {id:p.id,stage:p.stage,part:p.part,cond:p.cond,text:p.text,more:cleanMore(p.more),at:p.at};
   }),
   updatedAt:new Date().toISOString()
  };
@@ -526,16 +600,19 @@ var API={
   if(j.status==='예정')j.status='진행';
   return snapOut(u);
  },
- apiEditPhoto:function(t,id,pid,part,cond,text,stage){
+ apiEditPhoto:function(t,id,pid,part,cond,text,stage,more,together){
   var u=meOf(t);
   var j=DB.jobs.filter(function(x){return x.id===id})[0];
   if(!j)err('현장을 찾을 수 없어요.');
   if(!ownJob(u,j))err('담당 현장이 아니에요.');
+  var me0=(j.photos||[]).filter(function(p){return p.id===pid})[0];
+  if(!me0)err('사진을 찾을 수 없어요.');
+  var key=capKey(me0);   /* 같은 설명 사진까지 함께 고칠 때의 기준 */
   j.photos=(j.photos||[]).map(function(p){
-   if(p.id!==pid)return p;
+   if(p.id!==pid&&!(together&&capKey(p)===key))return p;
    var st=(stage==='before'||stage==='during'||stage==='after')?stage:p.stage;
-   var np=Object.assign({},p,{part:part,cond:cond,stage:st});
-   np.text=(text!=null&&String(text).trim())?String(text).slice(0,160):sentence(st,part,cond,j.kind);
+   var np=Object.assign({},p,{part:part,cond:cond,stage:st,more:more===undefined?cleanMore(p.more):cleanMore(more)});
+   np.text=(text!=null&&String(text).trim())?String(text).slice(0,600):sentence(st,part,cond,j.kind);
    return np;
   });
   return snapOut(u);
@@ -954,8 +1031,9 @@ function viewJob(id){
    return '<div class="item"><div class="row sp"><span class="tiny">'+esc(p.part||'—')+(p.cond?' · '+esc(p.cond):'')+
     (j.cover===p.id?' <span class="pill p-done">커버</span>':'')+'</span>'+
     '<div class="row"><button class="btn ghost sm" data-cv="'+p.id+'">'+(j.cover===p.id?'커버 해제':'커버로')+'</button>'+
-    '<button class="btn ghost sm" data-ed="'+p.id+'">설명 고치기</button></div></div>'+
-    '<p style="font-size:13.5px;margin-top:6px">'+esc(p.text||'(설명 없음)')+'</p></div>';
+    '<button class="btn ghost sm" data-ed="'+p.id+'">설명 고치기·추가</button></div></div>'+
+    '<p style="font-size:13.5px;margin-top:6px">'+esc(p.text||'(설명 없음)')+'</p>'+
+    cleanMore(p.more).map(function(x){return '<p style="font-size:13.5px;margin-top:3px">'+esc(x)+'</p>'}).join('')+'</div>';
   }).join('')+'</div>';
   h+='</div>';
  });
@@ -1136,39 +1214,32 @@ function tagSheet(job,stage,files){
  var parts=PARTS[set],conds=CONDS[set];
  var part='',cond='';
  var m=modal('<h2>'+STAGE[stage]+' 사진 '+files.length+'장</h2>'+
-  '<div class="field"><label>어디를 찍었나요?</label><div class="tags" id="t_part">'+
+  '<div class="field"><label>어디를 찍었나요? (여러 개 고를 수 있어요)</label><div class="tags" id="t_part">'+
    parts.map(function(p){return '<button data-v="'+esc(p)+'">'+esc(p)+'</button>'}).join('')+'</div></div>'+
-  '<div class="field"><label>상태는 어떤가요? (안 골라도 됩니다)</label><div class="tags" id="t_cond">'+
+  '<div class="field"><label>상태는 어떤가요? (여러 개 가능 · 안 골라도 됩니다)</label><div class="tags" id="t_cond">'+
    conds.map(function(c){return '<button data-v="'+esc(c)+'">'+esc(c)+'</button>'}).join('')+'</div></div>'+
+  '<div class="field"><label>더 알려줄 내용 (안 써도 됩니다)</label><div id="t_more"></div></div>'+
   '<div class="field"><label>고객에게 이렇게 보입니다</label>'+
-   '<div class="linkbox" id="t_prev" style="border-style:solid;background:#fff;font-size:13.5px">부위를 골라주세요.</div></div>'+
+   '<div class="linkbox" id="t_prev" style="border-style:solid;background:#fff;font-size:13.5px;white-space:pre-line">부위를 골라주세요.</div></div>'+
   '<div class="row sp" style="margin-top:6px"><button class="btn ghost sm" data-n>취소</button><button class="btn sm" data-y>올리기</button></div>');
 
  function prev(){
   var t=sentence(stage,part,cond,job.kind);
-  m.querySelector('#t_prev').textContent=t||'부위를 골라주세요.';
+  m.querySelector('#t_prev').textContent=t?[t].concat(getMore()).join('\n'):'부위를 골라주세요.';
  }
- function pick(box,setv){
-  [].forEach.call(m.querySelectorAll(box+' button'),function(b){
-   b.onclick=function(){
-    var on=b.classList.contains('on');
-    [].forEach.call(m.querySelectorAll(box+' button'),function(x){x.classList.remove('on')});
-    if(!on){b.classList.add('on');setv(b.dataset.v)}else setv('');
-    prev();
-   };
-  });
- }
- pick('#t_part',function(v){part=v});
- pick('#t_cond',function(v){cond=v});
+ var getMore=moreBox(m,'#t_more',[],function(){prev()});
+ multiPick(m,'#t_part',function(v){part=v;prev()});
+ multiPick(m,'#t_cond',function(v){cond=v;prev()});
 
  m.querySelector('[data-n]').onclick=function(){m.remove()};
  m.querySelector('[data-y]').onclick=function(){
-  if(!part){toast('어디를 찍었는지 하나만 골라주세요.');return}
+  if(!part){toast('어디를 찍었는지 하나 이상 골라주세요.');return}
+  var more=getMore();
   m.remove();
   toast('사진을 줄이는 중…');
   Promise.all(files.map(compressPhoto)).then(function(datas){
    var arr=datas.map(function(){
-    return {id:uid('ph'),stage:stage,part:part,cond:cond,text:sentence(stage,part,cond,job.kind),at:today(),by:S.me.name};
+    return {id:uid('ph'),stage:stage,part:part,cond:cond,text:sentence(stage,part,cond,job.kind),more:more,at:today(),by:S.me.name};
    });
    datas.forEach(function(d,i){BLOB[arr[i].id]=d});
    return Promise.all(arr.map(function(p,i){return phPut(p.id,datas[i])})).then(function(){
@@ -1191,26 +1262,21 @@ function editPhoto(job,pid){
  if(!p)return;
  var set=setOf(job.kind);
  var part=p.part||'',cond=p.cond||'',stg=p.stage||'before';
+ var pOn=tagList(part),cOn=tagList(cond);
+ var same=(job.photos||[]).filter(function(x){return x.id!==pid&&capKey(x)===capKey(p)}).length;
  var m=modal('<h2>설명 고치기</h2>'+
   '<div class="field"><label>단계 — 잘못 올렸으면 여기서 옮깁니다</label><div class="stagepick" id="e_stage">'+
    ['before','during','after'].map(function(x){return '<button data-v="'+x+'"'+(x===stg?' class="on"':'')+'>'+STAGE[x]+'</button>'}).join('')+'</div></div>'+
-  '<div class="field"><label>어디</label><div class="tags" id="e_part">'+
-   PARTS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(x===part?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
-  '<div class="field"><label>상태</label><div class="tags" id="e_cond">'+
-   CONDS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(x===cond?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
-  '<div class="field"><label>설명 (비우면 자동으로 다시 씁니다)</label><textarea id="e_txt" rows="3">'+esc(p.text||'')+'</textarea></div>'+
+  '<div class="field"><label>어디 (여러 개 고를 수 있어요)</label><div class="tags" id="e_part">'+
+   PARTS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(pOn.indexOf(x)>=0?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
+  '<div class="field"><label>상태 (여러 개 고를 수 있어요)</label><div class="tags" id="e_cond">'+
+   CONDS[set].map(function(x){return '<button data-v="'+esc(x)+'"'+(cOn.indexOf(x)>=0?' class="on"':'')+'>'+esc(x)+'</button>'}).join('')+'</div></div>'+
+  '<div class="field"><label>설명 (비우면 자동으로 다시 씁니다)</label><textarea id="e_txt" rows="3" maxlength="600">'+esc(p.text||'')+'</textarea></div>'+
+  '<div class="field"><label>추가 설명</label><div id="e_more"></div></div>'+
+  (same?'<label style="display:flex;gap:9px;align-items:center;font-size:14px;margin:4px 0 14px;cursor:pointer"><input type="checkbox" id="e_all" style="width:20px;height:20px;flex:none;margin:0">설명이 같은 다른 사진 '+same+'장도 함께 바꾸기</label>':'')+
   '<div class="row sp"><button class="btn ghost sm" data-n>취소</button><button class="btn sm" data-y>저장</button></div>');
  function redraw(){m.querySelector('#e_txt').value=sentence(stg,part,cond,job.kind)}
- function pick(box,setv){
-  [].forEach.call(m.querySelectorAll(box+' button'),function(b){
-   b.onclick=function(){
-    var on=b.classList.contains('on');
-    [].forEach.call(m.querySelectorAll(box+' button'),function(x){x.classList.remove('on')});
-    if(!on){b.classList.add('on');setv(b.dataset.v)}else setv('');
-    redraw();
-   };
-  });
- }
+ var getMore=moreBox(m,'#e_more',p.more);
  /* 단계는 항상 하나 — 끌 수 없습니다 */
  [].forEach.call(m.querySelectorAll('#e_stage button'),function(b){
   b.onclick=function(){
@@ -1218,13 +1284,14 @@ function editPhoto(job,pid){
    b.classList.add('on');stg=b.dataset.v;redraw();
   };
  });
- pick('#e_part',function(v){part=v});
- pick('#e_cond',function(v){cond=v});
+ multiPick(m,'#e_part',function(v){part=v;redraw()});
+ multiPick(m,'#e_cond',function(v){cond=v;redraw()});
  m.querySelector('[data-n]').onclick=function(){m.remove()};
  m.querySelector('[data-y]').onclick=function(){
-  var t=m.querySelector('#e_txt').value;
+  var t=m.querySelector('#e_txt').value,more=getMore();
+  var all=!!(m.querySelector('#e_all')&&m.querySelector('#e_all').checked);
   m.remove();
-  send('apiEditPhoto',[S.token,job.id,pid,part,cond,t,stg],'고쳤어요.').then(function(){pushPub(job.id)});
+  send('apiEditPhoto',[S.token,job.id,pid,part,cond,t,stg,more,all],all?(same+1)+'장을 고쳤어요.':'고쳤어요.').then(function(){pushPub(job.id)});
  };
 }
 
@@ -1350,6 +1417,15 @@ function renderPublic(tk){
   function markOf(pid){return marks.filter(function(m){return m.photoId===pid})[0]}
   var by={before:[],during:[],after:[]};
   items.forEach(function(p){(by[p.stage]||by.before).push(p)});
+  function groups(L){
+   var out=[],at={};
+   L.forEach(function(p){
+    var k=capKey(p);
+    if(at[k]===undefined){at[k]=out.length;out.push([])}
+    out[at[k]].push(p);
+   });
+   return out;
+  }
 
   var h='<header><div><h1>'+esc(c.name||'작업 현황')+'</h1>'+
    '<div class="who">'+esc(d.cust||'')+(d.kind?' · '+esc(d.kind):'')+'</div></div></header>';
@@ -1374,16 +1450,21 @@ function renderPublic(tk){
     var L=by[st];
     if(!L.length)return;
     h+='<div class="blk"><div class="hd '+st+'">'+STAGE[st]+' · '+L.length+'장</div><div class="bd">'+
-     L.map(function(p){
-      var mk=markOf(p.id);
-      return '<figure data-q="'+esc(p.id)+'">'+
-       (mk?'<span class="mkbadge">다시 봐달라고 요청함</span>':'')+
-       '<img alt="'+esc(p.text||STAGE[st])+'" loading="lazy">'+
-       '<figcaption>'+esc(p.text||p.part||'')+'</figcaption>'+
-       (mk&&mk.note?'<div class="mknote">내가 남긴 말: '+esc(mk.note)+'</div>':'')+
-       '<div style="margin-top:8px"><button class="askbtn'+(mk?' on':'')+'" data-ask="'+esc(p.id)+'">'+
-        (mk?'요청 취소':'여기 다시 봐주세요')+'</button></div>'+
-       '</figure>';
+     groups(L).map(function(G){
+      /* 설명이 같은 사진은 묶고 설명은 한 번만. 「다시 봐주세요」는 사진마다 남긴다 */
+      var p0=G[0],one=G.length===1;
+      var cap='<figcaption>'+esc(p0.text||p0.part||'')+
+       cleanMore(p0.more).map(function(x){return '<div class="mr">'+esc(x)+'</div>'}).join('')+'</figcaption>';
+      return '<figure>'+(one?'':'<div class="grp">')+G.map(function(p){
+       var mk=markOf(p.id);
+       return '<div class="cell" data-q="'+esc(p.id)+'">'+
+        (mk?'<span class="mkbadge">다시 봐달라고 요청함</span>':'')+
+        '<img alt="'+esc(p.text||STAGE[st])+'" loading="lazy">'+
+        (one?cap:'')+
+        (mk&&mk.note?'<div class="mknote">내가 남긴 말: '+esc(mk.note)+'</div>':'')+
+        '<div style="margin-top:8px"><button class="askbtn'+(mk?' on':'')+'" data-ask="'+esc(p.id)+'">'+
+         (mk?'요청 취소':'여기 다시 봐주세요')+'</button></div></div>';
+      }).join('')+(one?'':'</div>'+cap)+'</figure>';
      }).join('')+'</div></div>';
    });
    h+='</div>';
@@ -1413,6 +1494,10 @@ function renderPublic(tk){
    '</div></div>';
 
   $('app').innerHTML=h;
+  /* 묶음 사진은 누르면 크게, 다시 누르면 원래대로 */
+  [].forEach.call(document.querySelectorAll('.grp .cell img'),function(im){
+   im.onclick=function(){im.parentNode.classList.toggle('big')};
+  });
 
   var PH={};
   items.forEach(function(p){
