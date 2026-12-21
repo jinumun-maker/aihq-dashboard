@@ -1933,6 +1933,11 @@
   <div class="banner" style="background:rgba(37,99,235,.10);border-color:rgba(37,99,235,.35)">
     🛠️ <b>개발팀</b> — 대시보드·업무 시스템을 만들고, <b>월 1회 점검</b>해서 워크플로·자동화·중복없는 입력·편의성을 개선 보고합니다.
   </div>
+  <div class="card" style="margin-top:22px;border-top:3px solid var(--limit)">
+    <h2>🩺 웹 자동 점검 <span style="font-weight:500;color:var(--muted);font-size:12px">매월 1·15일 아침 자동 · ❗는 손볼 게 있다는 뜻</span></h2>
+    <div style="font-size:12px;color:var(--muted);margin:2px 0 10px">코드가 깨질 만한 곳·로그인 자리 섞임·금지된 팝업 같은 걸 2주마다 자동으로 훑어요. (전부 눌러보는 정밀 점검은 대표님이 "점검해줘" 하실 때 제가 직접 합니다.)</div>
+    <div id="healthReports"></div>
+  </div>
   <div class="card" style="margin-top:22px">
     <h2>📋 최근 점검 <span id="devMonth" style="font-weight:500;color:var(--muted);font-size:12px"></span></h2>
     <div id="devSummary" style="font-size:13.5px;line-height:1.65;color:var(--ink)"></div>
@@ -2234,7 +2239,7 @@ if(window.AIHQ_DATA){
     {date:"2026-08-08",name:"달리 칠암동 산대"},
     {date:"2026-08-10",name:"합천 청소 25평"}
   ];
-  window.AIHQ_DATA.calSync = "2026-12-21c";
+  window.AIHQ_DATA.calSync = "2026-12-21d";
 }
 /* 🏫 학교 영업 — 기록은 getData()/setData() 상태의 schools 필드에 저장되어 기존 클라우드 동기화로 팀 공유됩니다. */
 (function(){
@@ -6247,6 +6252,59 @@ function renderGrantReports(){
   }
 }
 
+/* ── 🩺 웹 자동 점검 리포트 (클라우드 예약작업이 매월 1일·15일 data/health-reports.json 갱신) ──
+   형식: {updated:'YYYY-MM-DD', reports:[{id,date,status('OK'|'issues'),issueCount,summary,findings:[{level('ok'|'warn'|'bad'),text}]}]}
+   ※ 이 형식은 예약작업과의 약속이다. 바꾸지 말 것. 최신 리포트가 reports[0]. */
+var HEALTH_REPORTS=null;   // null=불러오는 중 / []=없음
+function _healthReadMap(){ var m={}; try{ (getData().healthReportsRead||[]).forEach(function(id){ m[id]=true; }); }catch(e){} return m; }
+function healthReportUnread(){
+  if(!HEALTH_REPORTS || !HEALTH_REPORTS.length) return 0;
+  var read=_healthReadMap(), n=0;
+  HEALTH_REPORTS.forEach(function(r){ if(r && r.id && r.status==='issues' && !read[r.id]) n++; });
+  return n;
+}
+function loadHealthReports(){
+  var fin=function(list){ HEALTH_REPORTS=list||[]; try{ renderHealthReports(); }catch(e){} try{ render(); }catch(e){} };
+  try{
+    fetch('data/health-reports.json?_v='+Date.now(), {cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(j){ fin((j && Array.isArray(j.reports)) ? j.reports : []); })
+      .catch(function(e){ console.error('웹 자동 점검 리포트 불러오기 실패', e); fin([]); });
+  }catch(e){ console.error('웹 자동 점검 리포트 불러오기 실패', e); fin([]); }
+}
+function markHealthReportRead(id){ var d=getData(); if(!Array.isArray(d.healthReportsRead)) d.healthReportsRead=[]; if(d.healthReportsRead.indexOf(id)<0) d.healthReportsRead.push(id); setData(d); renderHealthReports(); try{render();}catch(e){} toast('확인함으로 표시했어요.'); }
+function unmarkHealthReportRead(id){ var d=getData(); d.healthReportsRead=(d.healthReportsRead||[]).filter(function(x){return x!==id;}); setData(d); renderHealthReports(); try{render();}catch(e){} toast('다시 안 읽음으로 되돌렸어요.'); }
+function _healthIcon(lv){ return lv==='bad'?'❗':(lv==='warn'?'⚠️':'✅'); }
+function renderHealthReports(){
+  var mount=document.getElementById('healthReports'); if(!mount) return;
+  if(HEALTH_REPORTS===null){ mount.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">점검 리포트를 불러오는 중입니다…</div>'; return; }
+  if(!HEALTH_REPORTS.length){ mount.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">아직 자동 점검 리포트가 없어요. 매월 1일·15일 아침에 올라옵니다.</div>'; return; }
+  var read=_healthReadMap();
+  var list=HEALTH_REPORTS.slice().sort(function(a,b){ return String((b&&b.date)||(b&&b.id)||'')<String((a&&a.date)||(a&&a.id)||'')?-1:1; });  // 최신이 맨 위
+  mount.innerHTML=list.map(function(r,idx){
+    if(!r || !r.id) return '';
+    var isRead=!!read[r.id];
+    var bad=(r.status==='issues');
+    var findings=Array.isArray(r.findings)?r.findings:[];
+    var cnt=(+r.issueCount||findings.filter(function(f){return f&&f.level==='bad';}).length);
+    var head='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+      + ((bad&&!isRead)?'<span style="font-size:13px">🔴</span>':'')
+      + '<b style="font-size:14px'+(bad?';color:var(--warn)':'')+'">'+(bad?('❗ '+cnt+'건 발견'):'✅ 이상 없음')+'</b>'
+      + '<span style="color:var(--muted);font-size:11.5px">'+escHtml(r.date||r.id)+'</span>'
+      + '</div>';
+    var sum=r.summary?'<div style="font-size:13px;margin-top:7px;line-height:1.6">'+escHtml(r.summary)+'</div>':'';
+    var body=findings.length?'<div style="margin-top:9px;font-size:12.5px;line-height:1.75">'+findings.map(function(f){ return '<div>'+_healthIcon(f&&f.level)+' '+escHtml((f&&f.text)||'')+'</div>'; }).join('')+'</div>':'';
+    if(idx===0){
+      var btn='<div style="margin-top:11px;text-align:right">'
+        + (isRead?'<button onclick="unmarkHealthReportRead(\''+escHtml(r.id)+'\')">↩ 안읽음으로</button>'
+                 :'<button class="primary" onclick="markHealthReportRead(\''+escHtml(r.id)+'\')">✓ 확인</button>')
+        + '</div>';
+      return '<div style="border:1px solid '+((bad&&!isRead)?'rgba(217,45,32,.45)':'var(--line)')+';border-radius:12px;padding:13px 14px;margin-bottom:12px">'+head+sum+body+btn+'</div>';
+    }
+    return '<details style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px"><summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">'+escHtml(r.date||r.id)+' · '+(bad?('❗ '+cnt+'건'):'✅ 이상 없음')+'</summary>'+sum+body+'</details>';
+  }).join('');
+}
+
 /* ── 영업팀 ── */
 const SALE_STATUS=['후보','연락','견적','계약','보류'];
 function addSale(){
@@ -7205,7 +7263,7 @@ function renderDev(){
       <span style="font-size:13.5px;line-height:1.5;${x.done?'color:var(--muted);text-decoration:line-through':'color:var(--ink)'}">${escHtml(x.text)}</span>
     </label>`).join('') : `<div style="color:var(--muted);font-size:13px">대기 중인 결정이 없어요.</div>`;
   const sugOpen=(CURRENT_ROLE==='대표'||CURRENT_ROLE==='혜란')?(d.suggestions||[]).filter(function(s){ return s&&(s.status==='접수'||s.status==='검토'||!s.status); }).length:0;
-  const attn=pending+sugOpen;
+  const attn=pending+sugOpen+(typeof healthReportUnread==='function'?healthReportUnread():0);
   const badge=document.getElementById('devBadge');
   if(badge){ badge.textContent=attn>0?('❗'+attn):''; badge.className='tabbadge'+(attn>0?' on':''); }
 }
@@ -7897,6 +7955,7 @@ function resetData(){ localStorage.removeItem("aihq_data"); render(); alert("가
 
 render();
 loadGrantReports();     // 📅 월간 지원사업 리포트 불러오기(실패해도 화면은 정상 동작)
+loadHealthReports();    // 🩺 웹 자동 점검 리포트 불러오기(실패해도 화면은 정상 동작)
 showPage('대시보드');   // 기본 페이지
 showSub('메모업무');    // 대시보드 기본 하위탭 = 나의 메모·업무
 showSub('운영업무');    // 운영팀 기본 하위탭 = 📋 업무정리(맨 앞 탭) — 인사팀과 동일하게 첫 탭이 열림
